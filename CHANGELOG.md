@@ -1,11 +1,15 @@
-# Changelog
+# Changes
 
-## 1.0.0 · 30 December 2026
+## 1.1.0
 
-First public Android ARM64 client for AYN Thor.
+- Build directly on Android from a supported USA Xbox 360 retail disc and Title Update 8.
+- Read compatible ISO documents directly and select the matching update from a multi-region ZIP.
+- Pause and resume compilation. Validate the module and input pair before enabling Play.
+- Use Xenos Vulkan for new builds and retain the verified older runtime for matching 1.0.0 installs.
+- Adopt Lollipop Native's two-panel launcher, Barlow type, controller prompts and settings editors in Liberty colors.
+- Keep three graphics presets, the saved LSFG profile, second-screen options and built-in MubEmu Turnip 360.
+- Add native and compiler dependency sources to the named release ZIP.
 
-- Separated the Android launcher and GPU driver from the local title runtime. Added an offline runtime packer and a two-step setup screen.
-- Simplified graphics to Original, Balanced and Performance with a 75% minimum view distance and traffic setting.
-- Adapted Lollipop Native's Vulkan presentation, frame controls and 2× frame generation to Liberty's rendering path. Changed the default present lead to 8.3 ms and history to Strict.
-- Added the optional MubEmu Turnip 360 driver with compatibility checks, separate caches and a system-driver recovery option.
-- Added live frame controls, a second-screen dashboard, an optional FPS overlay and launcher shortcuts.
+## 1.0.0
+
+The [first public release](https://github.com/mubemu/Liberty-Native/releases/tag/v1.0.0) introduced the launcher, local runtime setup, Vulkan driver selection, frame generation and Thor display controls.

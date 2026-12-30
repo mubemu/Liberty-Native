@@ -1,13 +1,11 @@
-# Liberty Native menus
+# Launcher screenshots
 
-These screens were captured from the Android client in a clean emulator. Storage space and driver choices depend on the device. The compatible AYN Thor also offers MubEmu Turnip 360. The screenshots show setup and controls, with no game content or personal saves.
+These are Android emulator captures of the 1.1.0 launcher. The emulator has no compatible Adreno GPU or optional LSFG data, so those screens show the fallback states.
 
-| First setup | After importing a runtime |
+| Setup | Game files |
 | --- | --- |
-| ![First setup](setup.png) | ![Install your game](install.png) |
-| **Play and second screen** | **Graphics presets** |
-| ![Play](main.png) | ![Graphics](graphics.png) |
-| **Frame generation defaults** | **Vulkan drivers** |
-| ![Frame generation](frames.png) | ![Drivers](drivers.png) |
-
-[Setup guide](../docs/guide.md) · [Back to Liberty Native](../README.md)
+| ![Select ISO](setup.png) | ![Files and storage](install.png) |
+| **Graphics** | **Frame generation** |
+| ![Three presets](graphics.png) | ![LSFG defaults](frames.png) |
+| **Drivers** | **Settings** |
+| ![Vulkan drivers](drivers.png) | ![Displays](settings.png) |

@@ -6,7 +6,6 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
-import java.util.zip.*;
 
 /** Only the versioned local runtime, its six libraries and a verified support tree. */
 final class RuntimeStore {
@@ -15,7 +14,6 @@ final class RuntimeStore {
             "librexgpu-xenos.so", "librexruntime.so"));
     private static final String LIB = "native/", DATA = "Resources/";
     static final String FOLDER = "runtime-1";
-    private static final long MAX_ARCHIVE = 210L << 20;
     private final List<Map<String,String>> approved;
     private final int count;
     private final long bytes;
@@ -33,7 +31,7 @@ final class RuntimeStore {
         this.tree=tree;
     }
     private static IOException invalid() {
-        return new IOException("Choose a complete Liberty Native 1.0.0 runtime ZIP built on your PC.");
+        return new IOException("Existing runtime is incomplete. Build from your game files.");
     }
     private static MessageDigest sha() {
         try { return MessageDigest.getInstance("SHA-256"); }
@@ -70,42 +68,6 @@ final class RuntimeStore {
             }
         }
         Files.deleteIfExists(root);
-    }
-    private static long transfer(InputStream in, OutputStream out, long limit, byte[] buffer) throws IOException {
-        long size=0;
-        for (int n; (n=in.read(buffer))!=-1;) {
-            size+=n;
-            if (size>limit) throw invalid();
-            out.write(buffer,0,n);
-        }
-        return size;
-    }
-    private void unpack(Path zip, Path stage) throws IOException {
-        byte[] block=new byte[65536];
-        Set<String> names=new HashSet<>();
-        long total=0;
-        try (ZipFile z=new ZipFile(zip.toFile())) {
-            if (z.size()!=count+MODULES.size()) throw invalid();
-            Enumeration<? extends ZipEntry> list=z.entries();
-            while (list.hasMoreElements()) {
-                ZipEntry entry=list.nextElement();
-                String name=entry.getName();
-                if (!safe(name) || !names.add(name.toLowerCase(Locale.ROOT)) ||
-                        entry.isDirectory() || entry.getMethod()!=ZipEntry.STORED) throw invalid();
-                long length=entry.getSize();
-                if (length<=0 || length>(name.startsWith(LIB)?96L<<20:2L<<20) ||
-                        (total+=length)>MAX_ARCHIVE) throw invalid();
-                Path f=stage.resolve(name).normalize();
-                if (!f.startsWith(stage)) throw invalid();
-                Files.createDirectories(f.getParent());
-                try (InputStream in=z.getInputStream(entry);
-                     OutputStream out=Files.newOutputStream(f,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)) {
-                    // Keep the private descriptor open while marking the new file read-only.
-                    if (!f.toFile().setReadOnly()) throw new IOException("Could not protect the private runtime.");
-                    if (transfer(in,out,length,block)!=length) throw invalid();
-                }
-            }
-        } catch (ZipException | IllegalArgumentException e) { throw invalid(); }
     }
     private void collect(Path root, Path folder, Map<String,String> files, long[] seen) throws IOException {
         if (!Files.isDirectory(folder,LinkOption.NOFOLLOW_LINKS)) throw invalid();
@@ -144,38 +106,6 @@ final class RuntimeStore {
     }
 
     // The caller serializes access. No file from the picker is ever loaded in place.
-    void install(Path parent, InputStream input) throws IOException {
-        Path target=parent.resolve(FOLDER);
-        Path incoming=parent.resolve(FOLDER+".incoming");
-        Path prior=parent.resolve(FOLDER+".previous");
-        Path archive=parent.resolve(FOLDER+".zip.part");
-        if (!Files.exists(target) && Files.isDirectory(prior,LinkOption.NOFOLLOW_LINKS))
-            Files.move(prior,target,StandardCopyOption.ATOMIC_MOVE);
-        remove(incoming);
-        remove(archive);
-        Files.createDirectory(incoming);
-        try {
-            try (OutputStream out=Files.newOutputStream(archive,StandardOpenOption.CREATE_NEW)) {
-                transfer(input,out,MAX_ARCHIVE,new byte[65536]);
-            }
-            unpack(archive,incoming);
-            verify(incoming);
-            remove(prior);
-            if (Files.exists(target)) Files.move(target,prior,StandardCopyOption.ATOMIC_MOVE);
-            try {
-                Files.move(incoming,target,StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException e) {
-                if (Files.exists(prior) && !Files.exists(target))
-                    Files.move(prior,target,StandardCopyOption.ATOMIC_MOVE);
-                throw e;
-            }
-            remove(prior);
-        } finally {
-            remove(archive);
-            remove(incoming);
-        }
-    }
-
     Path open(Path parent) throws IOException {
         Path target=parent.resolve(FOLDER);
         Path prior=parent.resolve(FOLDER+".previous");
@@ -184,7 +114,7 @@ final class RuntimeStore {
         remove(parent.resolve(FOLDER+".incoming"));
         remove(parent.resolve(FOLDER+".zip.part"));
         if (!Files.isDirectory(target,LinkOption.NOFOLLOW_LINKS))
-            throw new IOException("Import your locally built runtime first.");
+            throw new IOException("Build the game from Game files first.");
         verify(target);
         remove(prior);
         return target;

@@ -1,0 +1,167 @@
+## sub_821D6260 5e83aa0be6429bf7a79ea90f3dba6b7247d3283a4cf4942e9f3e54abdbd2dcf7 354103ba7e1c703a474d9b84590aeeaddef52d87e6f446625be2d24bcf04fcd5
+@@ 0 1
+extern "C" void sub_821D6260(PPCContext& ctx, uint8_t* base) {
+  if (!ln::NativeRenderer()) {
+    __imp__sub_821D6260(ctx, base);
+    return;
+  }
+  const float native_remap_limit = ln::DistanceLimit(base);
+@@ 148 149
+	temp.u32 = std::bit_cast<uint32_t>(native_remap_limit);
+## sub_821D8848 0303d275bfabbeb23fde5b8a30a18a90566a566f7fcb5559312f9706618f7432 25c2c5e61e66ebb52baf54de71524aa42c963aa4f41786eed95ce77b24471d46
+@@ 0 1
+static void ClassifyWorldEntityImpl(PPCContext& ctx, uint8_t* base) {
+@@ 631 632
+	ctx.f0.f64 = ln::Preload(base, r31.u32, r29.u32,
+                                          f27.f64, f31.f64, temp.f32);
+@@ 671 671
+
+extern "C" void sub_821D8848(PPCContext& ctx, uint8_t* base) {
+  const uint32_t entity = ctx.r3.u32;
+  const uint32_t view = ctx.r8.u32;
+  const double distance = ctx.f1.f64;
+  if (!ln::ModernWorld()) {
+    __imp__sub_821D8848(ctx, base);
+  } else {
+    ClassifyWorldEntityImpl(ctx, base);
+  }
+  ln::Classify(base, entity, view, distance, ctx.r3.u32);
+}
+## sub_821D8CD8 f50d72fa5b7a0265c46c7d61abb5d3373d7fb29044c66b64300da310e251563c 27e3d42bf5e071e6b3fe59420b7ca3527b55e996f153489f5a3a63506db12e2b
+@@ 0 1
+extern "C" void sub_821D8CD8(PPCContext& ctx, uint8_t* base) {
+  if (!ln::NativeRenderer()) {
+    __imp__sub_821D8CD8(ctx, base);
+    return;
+  }
+  const float native_remap_limit = ln::DistanceLimit(base);
+@@ 327 328
+	temp.u32 = std::bit_cast<uint32_t>(native_remap_limit);
+## sub_822551E0 e0c4b4d154eb491de83c6bfd49822e293d593b640b1d274fd5bf159cc7a4e944 7d3e488a2ad8b7d1b3b2f034d4ac1d160c0e846d9fda3f1511c2267b0876717b
+@@ 0 1
+void gta4::frontend_menu::DrawSliders(PPCContext& ctx, uint8_t* base) {
+  if (!ln::SlidersOwned(base)) {
+    __imp__sub_822551E0(ctx, base);
+    return;
+  }
+@@ 195 196
+	f28.f64 = ln::SliderStart(ctx.f0.f64, ctx.f13.f64);
+@@ 238 239
+	ctx.r10.u64 = ln::SliderDisplay(base, r25.s32, ctx.r10.u32 + 21);
+@@ 928 929
+	ctx.r11.u64 = ln::SliderPosition(base, r25.s32, ctx.r11.u32 + r24.u32);
+## sub_825132D0 d3bd2b7f695e625eb827a788a524aac51fa58ec67c52f00304d142925aceaf38 ef6e78cf88763149ff6a0417635e27272073258e20707be24d7ae6e646565042
+@@ 0 1
+extern "C" void sub_825132D0(PPCContext& ctx, uint8_t* base) {
+  if (!ln::Deadlines(base, ctx.r3.u32)) {
+    __imp__sub_825132D0(ctx, base);
+    return;
+  }
+  uint64_t candidate_rank = UINT64_MAX;
+  uint64_t minimum_rank = UINT64_MAX;
+  uint64_t selected_rank = UINT64_MAX;
+@@ 538 538
+  candidate_rank = ln::Rank(r28.u32);
+@@ 539 540
+	cr6.compare<uint32_t>(ln::Before(candidate_rank, ctx.r11.u32, minimum_rank, r18.u32) ? 0 : 1, 1, xer);
+@@ 544 544
+  minimum_rank = candidate_rank;
+@@ 548 549
+	cr6.compare<uint32_t>(ln::Before(candidate_rank, ctx.r11.u32, selected_rank, r19.u32) ? 0 : 1, 1, xer);
+@@ 552 553
+	// No seek-head cursor gate on the host deadline-ordered path.
+  cr6.compare<uint32_t>(1, 0, xer);
+@@ 557 557
+  selected_rank = candidate_rank;
+## sub_825337F0 7002ac40e379dda55a7f8be1f1443ef86c43c8fd4577e41aad910c5e61a1581f 792d1df7f452e0cb0d04b20a6e0c61cc9e35ede8f1e37dc83d24c04aef5b8126
+@@ 0 1
+extern "C" void sub_825337F0(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+  const double native_fov = ctx.f1.f64;
+  native_control = ctx.r4.u32;
+@@ 381 381
+native_mouse = ln::Rotate(base, native_control, r31.u32, native_fov, r28.u32 == 0);
+f29.f64 += gta4::input::MouseRotationRate(native_mouse.yaw, ln::MouseFloat(base, r29.u32 + 8));
+f30.f64 += gta4::input::MouseRotationRate(native_mouse.pitch, ln::MouseFloat(base, r29.u32 + 8));
+## sub_82538948 24c0acd947491e59f95b6f37e3c5cb676d502e59365b30cb6ea93ac0efb853ee 289564e1e64ab403b832e5aee512e29ef3829aed7b54fadc46cf9c1a15df94f4
+@@ 0 1
+extern "C" void sub_82538948(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+@@ 706 706
+native_control = ctx.r3.u32;
+@@ 988 988
+native_mouse = ln::Rotate(base, native_control, r31.u32, ln::MouseFloat(base, r31.u32 + 96), false);
+@@ 995 995
+ctx.f12.f64 += native_mouse.pitch;
+@@ 1005 1005
+native_mouse.yaw = gta4::input::ConstrainMousePitch(ctx.f1.f64, native_mouse.yaw, ln::MouseFloat(base, 0x82024A08), ln::MouseFloat(base, 0x82024A04));
+ctx.f1.f64 += native_mouse.yaw;
+@@ 1011 1011
+if (native_mouse.moving() || ln::HoldingAim(base, native_control)) {
+  ln::StoreMouse(base, r31.u32 + 436, std::bit_cast<uint32_t>(float(ctx.f1.f64)));
+  goto loc_82539028;
+}
+## sub_8253AB20 49fcffc63c3672c47e30a78701313586fa1b09d06f76bf02197a811a0262c0f2 36a2e92a76d0b2f75025779469b6594dd99ff87e779667457585b0dc7db48238
+@@ 0 1
+extern "C" void sub_8253AB20(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+  double native_pitch_lower = 0, native_pitch_upper = 0;
+@@ 506 506
+native_control = r18.u32;
+@@ 1916 1916
+native_pitch_lower = f25.f64;
+native_pitch_upper = f26.f64;
+@@ 2169 2169
+native_mouse = ln::Rotate(base, native_control, r31.u32, ln::MouseFloat(base, r31.u32 + 96), true);
+native_mouse.pitch = gta4::input::ConstrainMousePitch(ctx.f0.f64, native_mouse.pitch, native_pitch_lower, native_pitch_upper);
+ctx.f0.f64 += native_mouse.pitch;
+@@ 2483 2483
+ctx.f1.f64 += native_mouse.yaw;
+@@ 2497 2497
+ln::ApplyMouse(base, r31.u32, native_mouse, 400, 404, 424, 428);
+## sub_8253EA00 9866593c8c662a0c69357638344606a7220b2cdc5c7833b51df291192c0aca5e 2eb06dfd93670e4c7a495637ba9989c97376a19f15f329128cb3ffd2d1327696
+@@ 0 1
+extern "C" void sub_8253EA00(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+@@ 144 144
+native_control = ctx.r4.u32;
+@@ 145 145
+native_mouse = ln::Rotate(base, native_control, r31.u32, ln::MouseFloat(base, r31.u32 + 96), true);
+@@ 161 161
+ctx.f0.f64 += native_mouse.pitch;
+## sub_82542F80 1e0feeb6cd0528c6feaa057ca03fb12a9db0be055fcdf86ebfddd623bec08462 8c7889b407ef937551051ca5e868453caf724c481385bef30743f33b0ef66cda
+@@ 0 1
+extern "C" void sub_82542F80(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+  bool native_yaw_allowed = true;
+@@ 1130 1130
+native_control = r27.u32;
+@@ 1158 1158
+native_yaw_allowed = false;
+@@ 1605 1605
+native_mouse = ln::Rotate(base, native_control, r31.u32, ln::MouseFloat(base, r31.u32 + 96), true);
+if (!native_yaw_allowed) native_mouse.yaw = 0;
+ctx.f1.f64 += native_mouse.yaw;
+@@ 1668 1668
+native_mouse.pitch = gta4::input::ConstrainMousePitch(ctx.f0.f64, native_mouse.pitch, f24.f64, f19.f64);
+ctx.f0.f64 += native_mouse.pitch;
+@@ 1676 1676
+f31.f64 += native_mouse.pitch;
+@@ 1704 1704
+ln::ApplyMouse(base, r31.u32, native_mouse, 772, 776, 788, 792);
+## sub_825ED3C8 22eed295f1829a34b421d5720849853e887f98fde276278b4333395564c1b86f e4a51f34588af9eecb43eab40deeb9dcb1c91bfbd94d8f1e61096c1f20fa4e7f
+@@ 0 1
+extern "C" void sub_825ED3C8(PPCContext& ctx, uint8_t* base) {
+  gta4::input::MouseRotation native_mouse{};
+  uint32_t native_control = 0;
+@@ 981 981
+native_mouse = ln::Rotate(base, r28.u32, r31.u32, f25.f64, true);
+@@ 988 988
+ctx.f0.f64 += native_mouse.pitch;
+@@ 998 998
+ctx.f1.f64 += native_mouse.yaw;

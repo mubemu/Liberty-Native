@@ -1,66 +1,56 @@
-# Setting up Liberty Native
+# Playing on Android
 
-The [public Android app](https://github.com/mubemu/Liberty-Native/releases/download/v1.0.0/Liberty-Native-1.0.0-arm64.apk) runs on ARM64 devices with Android 10 or newer and Vulkan 1.2. The AYN Thor is the target. Game performance and custom driver support vary by device.
+Use the [1.1.0 ARM64 APK](https://github.com/mubemu/Liberty-Native/releases/download/v1.1.0/Liberty-Native-1.1.0-arm64.apk) on a Vulkan 1.2 device running Android 10 or newer. Setup runs on the device. No computer, separate compiler, runtime pack or network connection is needed.
 
-## What you need
+## Before you start
 
-| Input | Where it comes from |
+| Item | What to choose |
 | --- | --- |
-| Liberty Native 1.0.0 APK | [GitHub release](https://github.com/mubemu/Liberty-Native/releases/tag/v1.0.0) |
-| Personal runtime ZIP | [Build locally on Windows](../native-port/README.md) using a matching prepared Liberty Android tree, its generated modules and support resources |
-| Base game | Your compatible USA Xbox 360 GTA IV disc image (`.iso`) |
-| Title Update 8 | Your matching update, version 0.0.8.5 |
-| Frame generation | Optional compatible `Lossless.dll` from your own installation |
+| Disc image | Your Xbox 360 GTA IV USA retail 1.00 ISO |
+| Update | Title Update 8 for media ID `6AC07221` |
+| Storage | Enough for the game and any episodes, plus 1.5 GiB free internally for the first build |
+| Optional frame generation | Your own supported `Lossless.dll` |
 
-**Check the runtime prerequisite first.** The source download includes the complete Android client and the changes for the native build. You must already have the prepared 1.0.1 base and matching resource set, or a compatible local 1.0.0 native build and those resources. The tools do not generate these inputs from a retail ISO. GitHub's source ZIP and the GPU driver ZIP cannot be imported as the runtime.
+The ISO alone does not include the required update. Keep the two inputs available as separate files. For the update you can use the original supported package, a ZIP containing that package, or the matching raw `default.xexp`. A ZIP of the whole disc is unsupported.
 
-## On your PC
+## Install and build
 
-Follow [Building a personal runtime](../native-port/README.md). Transfer the resulting runtime ZIP to a local folder on the Thor. Keep it private. The Android app checks its contents when importing. Leave at least 500 MB free on internal storage for this step, plus space for the game, update and temporary installation files.
+1. To install on microSD, open **Game files → Install location** first. Choose a mounted card with enough free space. Saves and compiler files stay internal. Switching locations leaves the previous installation in place.
+2. Choose **Select ISO** from the main menu or **Disc image** in **Game files**. Use the Android document picker. A local file is best. If the provider cannot give direct access, setup stages a temporary copy and needs additional space approximately the size of the ISO.
+3. Select **Title Update 8**. The app can pick the right package out of a multi-region ZIP without extracting unrelated files.
+4. Choose **Install and build**. Installing copies and checks game files. Compiling runs the translation, compiler and linker locally. Keep the app open. Setup adjusts how many compiler jobs run together based on free memory, heat and power saving.
+5. Choose **Play game** when setup finishes. Only the installed files and the local build are used on future launches.
 
-## On the Thor
+<img src="../UI-previews/install.png" width="700" alt="Game files showing the disc and title update as required">
 
-1. Install the APK. The first launch opens **Files**.
-2. Choose **Import runtime** and select the ZIP from your PC. Wait for **Step 2 / Install your game**.
-3. Choose **Install location**. This selects a folder for the game. Existing files stay where they are.
-4. Use **Choose file** for the base ISO and Title Update 8. The two episode inputs are optional.
-5. Choose **Install**. Keep the app open and the original files accessible until installation finishes. When the status reads **Ready to play**, choose **Play**.
+### Pausing or retrying
 
-![The game installer after a verified runtime import](../UI-previews/install.png)
+**Cancel installation** stops the initial file transfer. Start that copy again when ready. **Pause build** keeps the completed compilation work. Choose **Resume build** to continue. An interrupted translation or link restarts that step. Completed compiler outputs are checked before reuse.
 
-## Controls
+If setup reports insufficient space, free space on the selected game volume and internally. If a compiler worker stops, close other apps and try **Resume build**. If the app asks for another disc, check the edition and update. **Clear selection** discards pending copies only. It leaves the selected originals and the installed game alone.
 
-| Action | Control |
+**Rebuild game** recompiles an installed game. A replacement becomes active after validation. If the original ISO grant expires before installation, select it again.
+
+## Updating and optional episodes
+
+Install 1.1.0 over 1.0.0. Avoid uninstalling or clearing app data, which can remove local saves, imported files and game data. Existing verified 1.0.0 setups retain their original launch path. If the launcher offers **Build game**, it can compile from a verified installed retail pair. If the installed files do not match the supported pair, select your original ISO and update.
+
+Choose either episode package in **Game files** when installing the base game, or choose episodes afterward and use **Install episodes**. The base game and supported title update are required.
+
+## Controls and graphics
+
+Use the D-pad or left stick to move and A to select. B returns or cancels edits. On a settings editor, X restores defaults and Start applies changes. Touch works on the same rows, arrow controls and footer buttons.
+
+| Preset | Viewing distance and traffic |
 | --- | --- |
-| Switch launcher tabs | LB / RB |
-| Confirm selection | A |
-| Start from the launcher | Start |
-| Open the game menu | Back |
-| Switch between Output and Motion in Frame settings | LB / RB |
-| Apply frame changes | Start |
-| Select frame defaults | X, then Start |
-| Cancel changes | B |
+| Original | 100%, the default |
+| Balanced | 90% |
+| Performance | 75%, with lighter texture filtering |
 
-**Play → Cocoon & shortcuts** adds a game shortcut. **Play → Second screen** configures the lower display on supported devices.
+Fresh on-device builds use Xenos Vulkan. The earlier prepared runtime used a different renderer. Settings and performance can differ between them. Start with **System driver**. On a supported Thor, **Drivers** also offers **MubEmu Turnip 360**. A failed graphics startup offers the system driver for one launch.
 
-## Graphics and frame generation
+**Frame generation → LSFG data** accepts a file or a folder containing one supported DLL. Use **Apply** to save the frame settings. [See the default profile and fallback behavior](../LSFG_BUILD.md). **Settings** controls the FPS overlay and second screen. **Add to Cocoon** provides the alternate icon and Android shortcut.
 
-| Preset | Scene | Distance and traffic | Reflections |
-| --- | --- | --- | --- |
-| Original | 720p | 100% | Original |
-| Balanced | 720p | 90% | Reduced |
-| Performance | 540p scaled to 720p | 75% | Reduced |
+## What has been tested
 
-Begin with Original. Try Balanced in crowded areas or Performance when the GPU needs more headroom. Driver and preset changes apply to the next game session. Use **System** if a custom driver fails. [Driver details](../MUBEMU_TURNIP_360.md)
-
-**Graphics → Lossless.dll setup** opens the file picker. Use a compatible owner-supplied file. The app reads its resources as data. It never runs Windows code. Without the optional file, the default game rate remains 30 FPS.
-
-**Graphics → LSFG settings** restores to 30 + LSFG 2×, Synced, 8.3 ms present lead, 100% flow, Quality motion, Strict history and Trail guard on. During play use **Back → Frame settings**. The faster 60 + LSFG 2× mode needs a compatible 120 Hz display. Output is a target. Frames submitted to Android can differ from frames actually displayed.
-
-## Updates and recovery
-
-- The public package ID is `com.mubemu.libertynative`. Keep this installation in place when updating. Uninstalling or clearing its storage can erase local saves and installed data.
-- Earlier development packages use separate app storage. Installing this client leaves them in place. The public client cannot see their saves or settings.
-- If the runtime is rejected, check the source version and resources, build the full ZIP again, then retry. Never combine libraries from different builds.
-- If setup is interrupted, reopen **Files** and select the original documents again. A pending runtime import is separate from the saved game.
-- For help, include the device, Android version, preset, driver and exact error message. Keep personal files, game data, runtime archives, save data and DLLs off public issues.
+Release checks cover Android installation and upgrade, input handling, controller navigation, setup validation and compilation from an existing translation. The complete ISO-to-gameplay path and Thor frame rates have not been verified for this version.

@@ -1,7 +1,6 @@
 package com.libertyrecomp;
 
 import android.content.Context;
-import android.net.Uri;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONException;
@@ -12,7 +11,7 @@ import java.util.*;
 
 /** Runtime imports stay local. The only trust list comes from this signed APK. */
 final class LocalRuntime {
-    private static Path ready;
+    private static Path ready,module;
     private static boolean common;
 
     private static RuntimeStore store(Context c) throws IOException {
@@ -36,33 +35,47 @@ final class LocalRuntime {
         } catch (JSONException ex) { throw new IOException("Runtime manifest unavailable.",ex); }
     }
 
-    static synchronized void install(Context c,Uri file) throws IOException {
-        if (ready!=null) throw new IOException("The runtime is already loaded.");
-        if (file==null || !"content".equals(file.getScheme())) throw new IOException("Select one local runtime ZIP.");
-        try (InputStream in=c.getContentResolver().openInputStream(file)) {
-            if (in==null) throw new IOException("Android could not open this file.");
-            store(c).install(c.getNoBackupFilesDir().toPath(),in);
+    static synchronized File prepare(Context c,File root)throws IOException {
+        Path home=c.getNoBackupFilesDir().toPath(),game=GameBuild.game(root);
+        module=null;
+        try{
+            Path result=BuildReceipt.open(home,game);
+            File resources=BuildReceipt.folder(home,"resources-11").toFile();
+            module=result;
+            return resources;
+        }catch(IOException unavailable){
+            if(!BuildReceipt.directory(home.resolve(RuntimeStore.FOLDER)) ||
+               !BuildReceipt.read(game.resolve(".install-manifest"),16384).contains("rpf_layout=preserved-and-extracted"))
+                throw unavailable;
+            return resources(c);
         }
     }
+    static synchronized boolean onDevice(){return module!=null;}
 
     static synchronized File resources(Context c) throws IOException {
         if (ready==null) ready=store(c).open(c.getNoBackupFilesDir().toPath());
         return ready.resolve("Resources").toFile();
     }
 
-    static synchronized boolean verified() { return ready!=null; }
+    static synchronized boolean verified() { return ready!=null||module!=null; }
 
     static synchronized String library(String file) {
+        if(module!=null && file.equals("libmain.so"))return module.toString();
         if (ready==null || !RuntimeStore.MODULES.contains(file))
-            throw new UnsatisfiedLinkError("Open Files and import your runtime first.");
+            throw new UnsatisfiedLinkError("Open Game files and build the game first.");
         return ready.resolve("native").resolve(file).toString();
     }
 
     static synchronized void load(String name) {
         if (!common) {
             System.loadLibrary("c++_shared");
-            System.load(library("libSDL3.so"));
-            System.load(library("librexruntime.so"));
+            if(module!=null){
+                System.loadLibrary("SDL3");
+                System.loadLibrary("rexruntime");
+            }else{
+                System.load(library("libSDL3.so"));
+                System.load(library("librexruntime.so"));
+            }
             common=true;
         }
         System.load(library(name));

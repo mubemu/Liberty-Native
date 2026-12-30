@@ -4,7 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import java.io.IOException;
-import android.system.Os;
+import java.io.InterruptedIOException;
 import android.util.Log;
 
 import org.json.JSONObject;
@@ -38,8 +38,7 @@ final class Installer {
     private static String sLoadError;
 
     /** The running or last installation of this process. */
-    private static Thread sThread;
-    private static volatile boolean sRunning;
+    private static volatile boolean sRunning, sCancel, sInstalled;
     private static volatile String sResult;
 
     private Installer() {}
@@ -52,18 +51,19 @@ final class Installer {
     static native long[] nativeProgress();
     static native void nativeCancel();
 
-    /** Verify the app-private bundle before any native module is loaded. */
+    /** Installation runs in the launcher. It uses only libraries shipped in this APK. */
     static synchronized boolean load(Context context) {
         if (sLoaded) return true;
         try {
-            File resources = LibertyActivity.syncResources(context);
-            Os.setenv("REX_RESOURCES_DIR", resources.getAbsolutePath(), true);
-            LocalRuntime.load("libliberty_install.so");
+            System.loadLibrary("c++_shared");
+            System.loadLibrary("SDL3");
+            System.loadLibrary("rexruntime");
+            System.loadLibrary("liberty_install");
             sLoadError = null;
             sLoaded = true;
         } catch (Throwable e) {
             sLoadError = e.getMessage()==null ? e.getClass().getSimpleName() : e.getMessage();
-            if (LocalRuntime.verified()) Log.e(TAG, "Installer failed to start", e);
+            Log.e(TAG, "Installer failed to start", e);
         }
         return sLoaded;
     }
@@ -98,12 +98,16 @@ final class Installer {
     static synchronized boolean start(Context app, String game, String update, String tlad, String tbogt,
                                       File dataRoot) {
         if (sRunning) return false;
+        if(!load(app)) return false;
+        GameBuild.status=null;
+        sInstalled=false;
+        sCancel=false;
         sRunning = true;
         sResult = null;
         File root = installRoot(dataRoot);
         //noinspection ResultOfMethodCallIgnored
         root.mkdirs();
-        sThread = new Thread(() -> {
+        Thread job = new Thread(() -> {
             String error;
             try {
                 boolean direct = game != null && game.startsWith("content://");
@@ -111,7 +115,9 @@ final class Installer {
                 // The staged path guard is still required for every local copy.
                 // Direct ISOs are re-opened with the original grant and checked again by Install.
                 error = StagedInstallProbe.check(dataRoot, staged, update, tlad, tbogt);
-                if (error == null) {
+                if(sCancel)throw new InterruptedIOException();
+                boolean resume=game==null&&update==null&&tlad==null&&tbogt==null;
+                if (error == null && !resume) {
                     try (ParcelFileDescriptor fd = direct
                             ? app.getContentResolver().openFileDescriptor(Uri.parse(game), "r") : null) {
                         if (direct && (fd == null || !nativeCanMap(fd.getFd()))) {
@@ -124,13 +130,24 @@ final class Installer {
                         error = "Access to the ISO changed. Select the file again.";
                     }
                 }
+                if(error==null&&!resume)error="Installation did not finish. Check your files.";
+                if(error==null||error.isEmpty()){
+                    if(!resume){
+                        sInstalled=true;
+                        SafSourceCopy.discardCopies(dataRoot,new String[]{staged,update,tlad,tbogt});
+                    }
+                    if(resume||game!=null)GameBuild.run(app,dataRoot,()->sCancel);
+                }
+            } catch (InterruptedIOException paused) {
+                error="Build paused. Resume when you're ready.";
             } catch (Throwable e) {
-                error = "The installer stopped: " + e.getMessage();
+                error=e.getMessage()==null?"Setup stopped. Try again.":e.getMessage();
             }
+            if(sCancel && !sInstalled && GameBuild.status==null)error="Installation cancelled.";
             sResult = error == null ? "" : error;
             sRunning = false;
         }, "GameInstall");
-        sThread.start();
+        job.start();
         return true;
     }
 
@@ -139,6 +156,7 @@ final class Installer {
     }
 
     /** Null while nothing finished; "" after a success; the error otherwise. */
+    static boolean hasResult(){return !sRunning && sResult!=null;}
     static String takeResult() {
         String result = sResult;
         sResult = null;
@@ -149,8 +167,13 @@ final class Installer {
         return sLoaded ? nativeProgress() : new long[] {0, 0};
     }
 
+    static boolean installed(){return sInstalled;}
+    static boolean stopping(){return sCancel;}
     static void cancel() {
-        if (sLoaded) nativeCancel();
+        GameBuild.Update current=GameBuild.status;
+        if(current!=null&&current.finishing)return;
+        sCancel=true;
+        if (sLoaded && current==null) nativeCancel();
     }
 
     private static String nz(String value) {

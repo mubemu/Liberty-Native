@@ -1,10 +1,10 @@
 # Frame generation
 
-The Android client includes the launcher, live controls and importer. The Vulkan implementation is built with the [personal runtime](native-port/README.md). The optional compatible `Lossless.dll` comes from the player. The Android bridge uses it as data and does not execute Windows code.
+Open **Frame generation → LSFG data**. Select a supported `Lossless.dll` from your own copy of Lossless Scaling or a folder containing one matching file. The app verifies and stores a private copy. It reads the required data without executing Windows code. The APK contains the Android Vulkan backend and controls.
 
-## Default controls
+## Liberty defaults
 
-| Control | Value |
+| Control | Default |
 | --- | --- |
 | Frame rate | 30 + LSFG 2× |
 | Pacing | Synced |
@@ -14,14 +14,12 @@ The Android client includes the launcher, live controls and importer. The Vulkan
 | History | Strict |
 | Trail guard | On |
 
-Select **Graphics → Restore frame defaults** inside **LSFG settings**, or open **Back → Frame settings** during play, press **X** and apply with **Start**. The launcher and game share [the same preference record](source/os/android/app/src/main/java/com/libertyrecomp/FrameOptions.java). Missing or incomplete preferences fall back to these values.
+Use left and right to adjust options. **X** restores the defaults in the editor. **Start** or **Apply** saves the changes. **B** cancels edits. Unsupported combinations are disabled. A missing or incompatible import falls back to the selected native rate. At the defaults that means a 30 FPS target. The displayed output target is not a measured frame rate.
 
-The 30 FPS mode targets one generated frame between eligible originals. The source rate drops back to native 30 FPS if the optional file is absent. The 60 FPS input mode requires a compatible 120 Hz display to generate at 2×. A displayed frame can still be dropped even after Android accepts a submission.
+The first valid image seeds motion history. A swapchain change resets it. The presentation path counts game and generated frames separately. The 60 + LSFG 2× option needs a suitable 120 Hz surface.
 
-## Integration
+## Source
 
-The native build combines the [pinned sources](native-port/vendor/frames/pinned/), [bridge](native-port/vendor/frames/bridge/), [timing and motion adapters](native-port/vendor/frames/adapters/) and [Liberty presenter](native-port/src/glue/rexglue-sdk-main/src/ui/vulkan/). It checks the generated outputs against [the reviewed hashes](native-port/frames-outputs.json). No DLL is needed to compile.
+The [bridge](native-port/vendor/frames/bridge/), [pacing adapters](native-port/vendor/frames/adapters/) and [Vulkan presenter](native-port/src/glue/rexglue-sdk-main/src/ui/vulkan/) are built with the [native runtime](native-port/README.md). The same launcher and live settings record is preserved across app upgrades.
 
-The first valid game image seeds motion history. An interruption or a recreated swapchain resets that history. The presenter maintains separate counts for original and generated submissions. The launcher and second-screen dashboard do not record a session log.
-
-[Source provenance](notices/lsfg-vk-ANDROID.md) · [License](notices/lsfg-vk-LICENSE.md)
+[Source credits](notices/lsfg-vk-ANDROID.md) · [License](notices/lsfg-vk-LICENSE.md)

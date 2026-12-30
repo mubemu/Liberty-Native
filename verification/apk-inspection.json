@@ -1,13 +1,15 @@
 {
   "abi": "arm64-v8a",
-  "assets": {
+  "assetsAndLibraries": {
     "assets/default_args.txt": "b6571e36b4b958ebfa85342c75d413507a6425e2e2c9fcd7c857f156436a2b77",
     "assets/drivers/MubEmu-Turnip-360.zip": "7e9bc50b75dfe6f68b1cd6b9b8e5f93dc4e57a50668c06308fbfe4ef647abdb4",
-    "assets/licenses/Liberty-Native-NOTICE.txt": "0ce0ce7df27b806503de5db22711466bb5d2051dcd4afddb92cd90beaa40fcd6",
+    "assets/licenses/Liberty-Native-NOTICE.txt": "ea7b6dc98c92ca32dd22242be726b8a6e7c9999286ba23dcd271fc2859f9be5a",
     "assets/licenses/LibertyRecomp-COPYING": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "assets/licenses/MubEmu-Turnip-360-LICENSES.txt": "7de1872523aecd541095f8897185e986f26144558c78b58b9f4c2beffa4d57f6",
     "assets/licenses/NDK-r29-NOTICE.toolchain.txt": "789714a9076571c580cf531bdcebec776a4d889c12c3c1108adafc6e4338710a",
     "assets/licenses/NDK-r29-NOTICE.txt": "faf0dc52cf6ce9ab09a04b0c074a378dd2565ee1ed9bc1179d83793bcdba012e",
+    "assets/licenses/Native-dependency-notices.txt": "1e37f240bf23373d95abefb80bcbabd33f2e2b03cc13cfeb25b9e5a1d04345f6",
+    "assets/licenses/OFL-Barlow.txt": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f",
     "assets/licenses/ReXGlue-LICENSE": "8e065be1da2ff9a16b1f063d4636d8b67e6a654bb90583ea4332e66ac421bb18",
     "assets/licenses/SDL3-LICENSE.txt": "1c040b8271b37e5076359f8fd54240e371114112924d2df81ef87c7d6a1dfdfd",
     "assets/licenses/libadrenotools-LICENSE": "7ea796e199e46093c2f5c391697bce5abeacd02b7216aa0a84e5839afb5584f3",
@@ -15,21 +17,55 @@
     "assets/licenses/lsfg-vk-ANDROID.md": "1610e41973f57599cb9b01448723316fac030bf12bb08ec635f9c532c88073ba",
     "assets/licenses/lsfg-vk-LICENSE.md": "cc5470feed66192387f06ae93aed0bd4fefae5a5fd7c1e54a4acf4ea64f1028b",
     "assets/licenses/skate3-android-LICENSE.txt": "b8e08608e6e92489502134f016d4bb0dd8c140c9e70e6d74c0c94cc47cbf39f5",
-    "assets/runtime.json": "989c55ac300d3b33fe3927684e3bbc82bfd87b2e96c619e884407452d05ab823"
+    "assets/ondevice/NOTICE.txt": "04f673be9f4eb0ec3426a35346cc61870d7f4c5bfbae111c6d40cff09db54404",
+    "assets/ondevice/compiler.json": "fc55679e3357820bc4852beaa68a3fae0752c76c979da243e265bdb2eaaf7efb",
+    "assets/ondevice/compiler.zip": "fa6416bf6af19d22d5ed1e4dcf7756165d5a5ca434ed7954f0873fbbca35e169",
+    "assets/ondevice/generator.zip": "0b4b057f144d4e28627d41745e45bd7eff82d6cbe3e9b8b4b44a7dbb7ef5ba1f",
+    "assets/ondevice/link.zip": "e1bda3c247093df7d4c64acb2bbb798f33f1a5fc91be3405cf30df4f855aee48",
+    "assets/runtime.json": "989c55ac300d3b33fe3927684e3bbc82bfd87b2e96c619e884407452d05ab823",
+    "assets/type/Barlow-SemiBold.ttf": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
+    "lib/arm64-v8a/libSDL3.so": "3e648718a447185a195e5d1b8fc43f081aef9243ff69a9189a3eceb99760df83",
+    "lib/arm64-v8a/libc++_shared.so": "0c52cfab2df0d957d8b346a2bdc5ae8d71feca2591924d77e1cd724d5bf74352",
+    "lib/arm64-v8a/libc11_threads_compat.so": "b774872b5d44453149d993353477bb3a6e34a448f79fc4d0ab78a7baa79c1df6",
+    "lib/arm64-v8a/libhook_impl.so": "99a01e36656d6096965c4bcaf1339c96bb078aaa887148022022ab67cad635f0",
+    "lib/arm64-v8a/libliberty_install.so": "b0f85c7e27796002c34fa3f23557e7f7bed70890388147a3ba765a82054480ae",
+    "lib/arm64-v8a/libllvm.so": "c8f5247c556f9f13b7112b3637d7a77bcf144d72cb937d0fc6ffbaaad8b5434f",
+    "lib/arm64-v8a/libln_translate.so": "2f3f2a30f72b6657df47de6812ab10e54256cc8c593a2834247f33766ddab568",
+    "lib/arm64-v8a/libmain_hook.so": "c31689607ce4955bbae59f7adaa7305d0f19f0d2b8a78d4ea5f1f27640646e5f",
+    "lib/arm64-v8a/librexgpu-xenos.so": "b174334cadf656461efa009ba4b1b352c412228c3a2ca6f56b6b95dfaaac6c80",
+    "lib/arm64-v8a/librexruntime.so": "e016401d0cd0aae04f310d1fc1705cc34b53a9b64f3cad50f31b6c6c7be13366",
+    "lib/arm64-v8a/libvulkan.so": "b8aa772c8a7c09f3353924961aa417b584fb0382dbf80d9ca6e6a693ccba935f"
   },
-  "bytes": 12923095,
-  "libraries": {
-    "libc++_shared.so": "0c52cfab2df0d957d8b346a2bdc5ae8d71feca2591924d77e1cd724d5bf74352",
-    "libc11_threads_compat.so": "d51846a81a17b1422b95112398898f93d457986e354b658951ddc5635ea21409",
-    "libhook_impl.so": "cdf40dff0678f25cc3f10a935030769bcc1985756798471319f372ad73733af0",
-    "libmain_hook.so": "82cb27adab77e7143ecd3cfdff368612445fe5928dedb61702fd655d0bd86f84",
-    "libvulkan.so": "200b6c8cf582e23c6c334cedade8ba40cc254241215ea88805f26ff7f2109225"
-  },
+  "bytes": 60813647,
+  "entryCount": 58,
+  "file": "Liberty-Native-1.1.0-arm64.apk",
+  "matchesPreviousSigner": true,
   "minSdk": 29,
+  "nativeLibraryCount": 11,
+  "nestedArchives": {
+    "assets/drivers/MubEmu-Turnip-360.zip": {
+      "entries": 4,
+      "uncompressedBytes": 15685384
+    },
+    "assets/ondevice/compiler.zip": {
+      "entries": 3508,
+      "uncompressedBytes": 37514028
+    },
+    "assets/ondevice/generator.zip": {
+      "entries": 5,
+      "uncompressedBytes": 54691
+    },
+    "assets/ondevice/link.zip": {
+      "entries": 5,
+      "uncompressedBytes": 10249651
+    }
+  },
+  "newBuildKitFiles": 11,
   "package": "com.mubemu.libertynative",
-  "sha256": "53a62e3a1a9dcccaedf36068fee3037f89a42fc81f1fd88e345a888802d712d4",
-  "signerCertificateSHA256": "4e7544344d1b4c7ab2502fa53c6cf981b24a4faace37967f802a464f55bc8dc0",
+  "sha256": "d58d4b323f668e0292309ee43491ae3a21296b1cb01b5062ef24c10ad838ab0f",
   "targetSdk": 35,
-  "versionCode": 26,
-  "versionName": "1.0.0"
+  "v3SigningCertificateSha256": "4e7544344d1b4c7ab2502fa53c6cf981b24a4faace37967f802a464f55bc8dc0",
+  "version": "1.1.0",
+  "versionCode": 27,
+  "zipAlignmentKiB": 16
 }

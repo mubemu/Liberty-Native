@@ -1,18 +1,19 @@
-Liberty Native 1.0.0 for Android ARM64
+Liberty Native 1.1.0 for Android ARM64
 Public Android client and native integration changes, 30 December 2026
 
 This independent project builds on Liberty Recompiled, the LibertyRecompAndroid
-port, ReXGlue and Xenia. The public client contains the Android launcher, its
-runtime importer, SDL Java support and a Vulkan driver proxy. Changes include
-private runtime staging, simplified graphics presets, driver validation,
-dual-screen controls, frame pacing and LSFG integration.
+port, ReXGlue and Xenia. This release includes an offline Android compiler, a
+Vulkan renderer, a controller launcher and verified setup tools. Players
+supply their own disc and Title Update 8. The game-specific module is built
+on the player's device. The launcher adapts Lollipop Native's menu and uses
+the Barlow font. See OFL-Barlow.txt and the toolchain and SDK notices.
 
 The Android proxy adapts andrewnakas/skate3-android and the skate3-pocket
 work credited there. See skate3-android-LICENSE.txt, libadrenotools-LICENSE
 and liblinkernsbypass-LICENSE. The SDL Java sources retain the SDL license.
 The bundled NDK runtime uses the notices in the NDK-r29 files.
 
-The optional local build uses code from Lollipop Native and the Android Vulkan
+The Android runtime uses code from Lollipop Native and the Android Vulkan
 bridge from https://github.com/Deemo385/PPSSPP-LSFG-Android at
 b2c37b9e4381c4b03049cd98878bd8bbaaa9fada. For lsfg-vk and PPSSPP-nx credits
 and license terms see lsfg-vk-ANDROID.md and lsfg-vk-LICENSE.md. Neither the
@@ -23,9 +24,9 @@ archive contains LICENSES.txt. Matching driver source is distributed in
 MubEmu-Turnip-360-Source.zip on the same GitHub release.
 
 The complete source for this client and the native integration changes is
-available at https://github.com/mubemu/Liberty-Native/releases/tag/v1.0.0
+available at https://github.com/mubemu/Liberty-Native/releases/tag/v1.1.0
 See LibertyRecomp-COPYING and the individual component notices. The client
-requires your own compatible prepared runtime, game and title update.
+requires your own compatible game and title update.
 
 This project is not affiliated with Rockstar Games, Take-Two Interactive,
 Microsoft, AYN or Lossless Scaling. Names identify compatible software and

@@ -48,3 +48,8 @@ android-ndk-*/
 llvm-mingw-*/
 .DS_Store
 Thumbs.db
+# Verified native dependencies are in the named release source archive.
+/dependency-source/
+# Source-only template under the SDK on case-insensitive filesystems.
+!native-port/src/glue/rexglue-sdk-main/resources/
+!native-port/src/glue/rexglue-sdk-main/resources/templates/codegen/register_cpp.inja

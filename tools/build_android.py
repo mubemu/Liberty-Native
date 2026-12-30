@@ -3,6 +3,8 @@ from pathlib import Path
 import argparse, hashlib, os, shutil, subprocess, sys, tempfile, zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'mobile'))
+import kit
 ANDROID=ROOT/'source/os/android'
 APP=ANDROID/'app/src/main'
 PACKAGE='com.mubemu.libertynative'
@@ -70,8 +72,11 @@ def build(opts,tmp):
         (tmp/sub).mkdir()
     run(aapt,'compile','--dir',APP/'res','-o',tmp/'res.zip')
     run(aapt,'link','-I',api,'--manifest',manifest,'--rename-manifest-package',PACKAGE,
-        '--java',tmp/'gen','--version-code','26','--version-name','1.0.0',
+        '--java',tmp/'gen','--version-code','27','--version-name','1.1.0',
         '--min-sdk-version','29','--target-sdk-version','35','-o',tmp/'resources.apk',tmp/'res.zip')
+    libs=build_native(opts,tmp)
+    entries=kit.load(opts.mobile)
+    (tmp/'gen/MobileProfile.java').write_text(kit.profile(entries,(libs/'libc++_shared.so').read_bytes()),encoding='utf-8',newline='\n')
     sources=[p for folder in (ROOT/'source/sdl-java',tmp/'gen',APP/'java') for p in sorted(folder.rglob('*.java'))]
     run('javac','-encoding','UTF-8','--release','17','-proc:none','-classpath',api,'-d',tmp/'classes',*sources)
     with zipfile.ZipFile(tmp/'client.jar','w') as z:
@@ -79,7 +84,6 @@ def build(opts,tmp):
             put(z,f.relative_to(tmp/'classes').as_posix(),f.read_bytes())
     run('java','-cp',d8,'com.android.tools.r8.D8','--release','--lib',api,
         '--min-api','29','--output',tmp/'dex',tmp/'client.jar')
-    libs=build_native(opts,tmp)
     with zipfile.ZipFile(tmp/'resources.apk') as resources,zipfile.ZipFile(tmp/'unsigned.apk','w') as out:
         for info in resources.infolist():
             put(out,info.filename,resources.read(info),info.compress_type)
@@ -87,6 +91,9 @@ def build(opts,tmp):
             put(out,path.name,path.read_bytes())
         for name in ('default_args.txt','runtime.json'):
             put(out,'assets/'+name,(APP/'assets'/name).read_bytes().replace(b'\r\n',b'\n'))
+        put(out,'assets/type/Barlow-SemiBold.ttf',(APP/'assets/type/Barlow-SemiBold.ttf').read_bytes())
+        for path,data in sorted(entries.items()):
+            put(out,path,data,zipfile.ZIP_STORED if path.endswith('.zip') else zipfile.ZIP_DEFLATED)
         put(out,'assets/drivers/'+DRIVER,driver,zipfile.ZIP_STORED)
         for f in sorted((ROOT/'notices').iterdir()):
             if f.is_file() and f.suffix in ('','.md','.txt'):
@@ -105,13 +112,13 @@ def build(opts,tmp):
     with zipfile.ZipFile(final) as z:
         files=set(z.namelist())
         require(len(files)==len(z.namelist()) and z.testzip() is None,'Damaged APK')
-        require({p for p in files if p.startswith('lib/')}=={'lib/arm64-v8a/'+lib for lib in ALLOWED},'Unexpected library')
+        require({p for p in files if p.startswith('lib/')}=={'lib/arm64-v8a/'+lib for lib in ALLOWED|kit.NATIVE},'Unexpected library')
         require({p for p in files if p.startswith('assets/') and not p.startswith('assets/licenses/')}==
-                {'assets/default_args.txt','assets/runtime.json','assets/drivers/'+DRIVER},'Unexpected resources')
+                {'assets/default_args.txt','assets/runtime.json','assets/type/Barlow-SemiBold.ttf','assets/drivers/'+DRIVER}|{kit.DATA+x for x in kit.ASSETS},'Unexpected resources')
         require(not any(p.lower().endswith(('.dll','.xex','.xexp','.iso','.profraw','.jks','.p12','.bin','.apk')) for p in files),'Private input in client')
         require(z.read('assets/drivers/'+DRIVER)==driver,'Damaged driver')
         dex=z.read('classes.dex')
-        for marker in (b'Import runtime',b'LocalRuntime;',b'RuntimeStore;',b'FrameOptions;',b'8.3 ms',b'Trail guard',b'DriverBridge;'):
+        for marker in (b'MobileBuilder;',b'GameBuild;',b'Select ISO',b'ReleaseMenu;',b'LocalRuntime;',b'RuntimeStore;',b'FrameOptions;',b'8.3 ms',b'Trail guard',b'DriverBridge;'):
             require(marker in dex,'Missing client feature '+repr(marker))
         for marker in (b'aes_key.bin',b'libertylab',b'--ez play',b'exportLabProfile',b'LN_PRIVATE_PGO_ROOT',b'DebugLog;',b'performance_test'):
             require(marker not in dex,'Private or obsolete component present')
@@ -125,6 +132,7 @@ def main():
     p.add_argument('--sdk',type=Path,default=os.environ.get('ANDROID_HOME'))
     p.add_argument('--ndk',type=Path,default=os.environ.get('ANDROID_NDK_ROOT'))
     p.add_argument('--driver',type=Path,required=True,help='Original MubEmu Turnip 360 ZIP')
+    p.add_argument('--mobile',required=True,type=Path,help='Liberty 1.1.0 ARM64 compiler kit directory')
     p.add_argument('--keystore',type=Path)
     p.add_argument('--alias')
     p.add_argument('--output',type=Path,required=True)

@@ -86,7 +86,7 @@ public class LibertyActivity extends SDLActivity {
      */
     @Override
     public void loadLibraries() {
-        if (!LocalRuntime.verified()) throw new UnsatisfiedLinkError("Import the runtime under Files before playing.");
+        if (!LocalRuntime.verified()) throw new UnsatisfiedLinkError("Open Game files and finish setup before playing.");
         if (DriverSelection.requested(mDriverMode)!=DriverSelection.Origin.SYSTEM)
             driverStartup=new DriverStartup(this,mDriverMode);
         String status = DriverBridge.initialize(this, mDriverMode);
@@ -251,10 +251,10 @@ public class LibertyActivity extends SDLActivity {
         File dataRoot = selected == null ? internal : new File(selected);
         File resources;
         try {
-            resources = syncResources(this);
+            resources = LocalRuntime.prepare(this,dataRoot);
         } catch (IOException e) {
             // SDLActivity catches the missing-module error in loadLibraries.
-            Log.e(TAG, "The personal runtime is unavailable.", e);
+            Log.e(TAG, "The game build is unavailable.", e);
             return;
         }
         setenv("XDG_DATA_HOME", dataRoot.getAbsolutePath());
@@ -310,6 +310,7 @@ public class LibertyActivity extends SDLActivity {
         }
         od.configure(this,arguments);
         frames.configure(od,arguments);
+        if(LocalRuntime.onDevice())GraphicsLaunchPolicy.forOnDevice(arguments);
         // Live LSFG and 60 native share the 720p buffer. A correctly sized
         // surface is needed before the first swapchain is allocated.
         if (mSurfaceWidth==0 && (od.target==60 || frames.available() || od.preset==GraphicsLaunchPolicy.Preset.PERFORMANCE) && !od.safe) {
@@ -404,10 +405,6 @@ public class LibertyActivity extends SDLActivity {
         } catch (ErrnoException e) {
             Log.e(TAG, "setenv " + name + " failed", e);
         }
-    }
-
-    static File syncResources(Context context) throws IOException {
-        return LocalRuntime.resources(context);
     }
 
     @Override protected String getMainSharedObject() {

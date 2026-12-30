@@ -2612,7 +2612,9 @@ rex::system::IGraphicsSystem* GetNativeGraphicsSystem() {
 }
 
 bool IsNativeMode() {
-  return GetNativeGraphicsSystem() != nullptr;
+  // Only the Xenos plugin is supplied for on-device builds. Keep the original
+  // draw calls and let the compiler remove the unreachable override paths.
+  return false;
 }
 
 bool ShouldLogNativeHookCall(uint64_t call_count);
@@ -4992,7 +4994,13 @@ extern "C" void sub_824F3418(PPCContext& ctx, uint8_t* base) {
 
 // Complete local lifts keep the stock 300-unit remapping boundary in step
 // with the distance input. No shared guest constant is modified.
-#include "gta4_draw_distance_guest.inc"
+// The device compiler supplies remapping hooks from the selected version.
+namespace ln {
+bool NativeRenderer() { return IsNativeMode(); }
+float DistanceLimit(uint8_t* base) {
+  return gta4::draw_distance::ResolveRemapLimit(LoadF32(base, kDistanceScaleInputGlobal));
+}
+}
 
 extern "C" void sub_821DFFE8(PPCContext& ctx, uint8_t* base) {
   const bool dynamic = REXCVAR_GET(gta4_dynamic_draw_distance);

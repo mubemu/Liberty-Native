@@ -14,9 +14,9 @@ final class GraphicsLaunchPolicy {
         ORIGINAL("Original", "1.0", "1.0",
                 "Full viewing distance and traffic, with original shadows and reflections."),
         BALANCED("Balanced", "0.90", "0.90",
-                "90% viewing distance and traffic. Lighter reflections keep the original shadow range."),
+                "Keep 90% of the original viewing distance and traffic with lighter reflections."),
         PERFORMANCE("Performance", "0.75", "0.75",
-                "540p scene scaled to 720p. 75% distance and traffic, with lighter reflections.");
+                "Reduce viewing distance and traffic to 75%. Use lighter texture filtering and reflections.");
 
         final String label, distance, density, description;
         Preset(String label, String distance, String density, String description) {
@@ -91,6 +91,21 @@ final class GraphicsLaunchPolicy {
         for (Map.Entry<String,String> item : flags.entrySet())
             args.add("--"+item.getKey()+"="+item.getValue());
         return flags;
+    }
+    // The standard Xenos renderer has no title-specific pipeline overrides.
+    // Avoid passing obsolete switches inherited from a private 1.0 installation.
+    static void forOnDevice(List<String> args) {
+        args.removeIf(arg->arg.startsWith("--gpu_plugin=") || arg.equals("--gpu_plugin")
+                || arg.startsWith("--gta4_profile_native_detailed_")
+                || arg.startsWith("--gta4_fps_guard=") || arg.startsWith("--gta4_native_batch_texture_uploads=")
+                || arg.startsWith("--gta4_native_environment_reflection_interval=")
+                || arg.startsWith("--gta4_native_keep_draw_state=")
+                || arg.startsWith("--gta4_native_keep_dynamic_viewport_scissor=")
+                || arg.startsWith("--gta4_native_max_queued_frames=")
+                || arg.startsWith("--gta4_native_shadow_interval=")
+                || arg.startsWith("--gta4_native_water_reflection_interval=")
+                || arg.startsWith("--gta4_native_water_reflection_on_demand="));
+        args.add("--gpu_plugin=xenos");
     }
     private static boolean managed(String arg, Map<String,String> flags) {
         if (!arg.startsWith("--")) return false;

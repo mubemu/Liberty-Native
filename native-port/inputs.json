@@ -1,9 +1,0 @@
-{
-  "baked/shader_entries.cpp": "7f5ed6a26a724d0d778e7b16646a4a47abf692bd6f7dfabc9c00844baa575915",
-  "baked/android_shader_blob.S.in": "89ce326a588b7416d4ab9c61202c835e0506ddd439bc5995d6cded14e7e27ed2",
-  "baked/thor_fast.bin": "305ed51a86758d17348bc0240b3aaa3caa392e1d0ac6626043af45f225a93b9a",
-  "baked/thor_fast.inc": "ae2aae90b2e6e8ef5867280f5bf9a6afb64d853ba5bc296c445bc7ec7dcb0192",
-  "baked/thor_prepared.bin": "a16bef91cd8e7edd4e6603fda6187a92ad4a2cfcf08a0bc16847c61faef7c0f7",
-  "baked/thor_prepared.inc": "334d26c8179eb434c4c16930ea39b6077c0305154969f8a8d4fe08211b4ce8a5",
-  "baked/thor_spirv.bin": "bd6d56adbe5bc6affcee62df4f5e96dfc7996de5b117813cee53d61893d53bfd"
-}

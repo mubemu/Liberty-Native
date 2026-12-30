@@ -2288,4 +2288,9 @@ extern "C" void sub_82258EC0(PPCContext& ctx, uint8_t* base) {
 }
 
 // The retail bar renderer reads our slider's position through the cvar bridge.
-#include "gta4_frontend_slider_guest.inc"
+namespace ln {
+bool SlidersOwned(uint8_t* base) {return IsDisplayScreen(base) && IsOwnedAdvancedPage(base);}
+uint32_t SliderPosition(uint8_t* base,int32_t row,uint32_t address) {return ReadFrontendSliderPosition(base,row,address);}
+uint8_t SliderDisplay(uint8_t* base,int32_t row,uint32_t address) {return ReadFrontendSliderDisplayType(base,row,address);}
+double SliderStart(double h,double top) {return FrontendSliderStartY(h,top);}
+}

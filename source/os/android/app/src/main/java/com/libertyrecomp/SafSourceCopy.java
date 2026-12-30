@@ -82,7 +82,7 @@ final class SafSourceCopy {
         final String label = name;
         if (role == 0 && !fileName.endsWith(".iso")) throw new IOException("Choose the GTA IV disc image (.iso).");
         String suffix = role == 0 ? ".iso" : role == 1 && fileName.endsWith(".xexp") ? ".xexp" : ".stfs";
-        if (size <= 0 || size > (role == 0 ? MAX_DISC_BYTES : MAX_COMPANION_BYTES))
+        if (size <= 0 || size > (role == 0 ? MAX_DISC_BYTES : role == 1 ? TitleUpdate.LIMIT : MAX_COMPANION_BYTES))
             throw new IOException(size == 0 ? "This file is empty." : "The selected file exceeds the supported size.");
         if (role == 0) {
             // Keep the read grant scoped to this task. Never resolve the URI into a shared-storage path.
@@ -139,6 +139,12 @@ final class SafSourceCopy {
             check(signal, stopped);
             if (!ThorStorage.mounted(context).contains(target) || !stage.equals(stage.getCanonicalFile()))
                 throw new IOException("The selected storage volume changed.");
+            if (role == 1) {
+                progress.accept("Checking Title Update 8");
+                TitleUpdate.prepare(unpublished,fileName.endsWith(".zip"),suffix.equals(".xexp"),
+                        () -> signal.isCanceled() || stopped.getAsBoolean());
+            }
+            check(signal, stopped);
             Path destination = dir.resolve("source-" + role + suffix);
             Files.move(unpublished,destination,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             if (role == 1) Files.deleteIfExists(dir.resolve("source-1" + (suffix.equals(".xexp") ? ".stfs" : ".xexp")));
