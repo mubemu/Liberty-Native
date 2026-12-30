@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fullscreen, no system bars. Matches SDL3's Android sample. -->
+    <style name="AppTheme.Fullscreen" parent="android:Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <!-- The launcher screen: dark Material widgets with focus highlights for gamepads. -->
+    <style name="LauncherTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/picker_bg</item>
+        <item name="android:alertDialogTheme">@style/LibertyDialog</item>
+        <item name="android:colorAccent">@color/picker_accent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <style name="LibertyDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/picker_accent</item>
+        <item name="android:colorBackground">@color/picker_card</item>
+        <item name="android:textColorPrimary">@color/picker_text</item>
+        <item name="android:textColorSecondary">@color/picker_muted</item>
+    </style>
+</resources>

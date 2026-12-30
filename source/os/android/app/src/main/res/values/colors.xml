@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="picker_bg">#FF171C19</color>
+    <color name="picker_card">#FF212823</color>
+    <color name="picker_text">#FFE1E5E0</color>
+    <color name="picker_muted">#FFB4BFB5</color>
+    <color name="picker_accent">#FFB6C9AF</color>
+    <color name="picker_btn_disabled">#FF343E36</color>
+    <color name="picker_error">#FFFF927D</color>
+</resources>

@@ -1,0 +1,20 @@
+{
+  global:
+    JNI_OnLoad;
+    Java_com_libertyrecomp_DriverBridge_setPoolBudget;
+    Java_com_libertyrecomp_DriverBridge_acceptedPairs;
+    Java_com_libertyrecomp_DriverBridge_originalFrames;
+    Java_com_libertyrecomp_DriverBridge_frameStatus;
+    Java_com_libertyrecomp_DriverBridge_frameRepair;
+    Java_com_libertyrecomp_DriverBridge_setFrames;
+    Java_com_libertyrecomp_DriverBridge_nativeInit;
+    Java_com_libertyrecomp_DriverBridge_nativeStatus;
+    vkGetInstanceProcAddr;
+    vkGetDeviceProcAddr;
+    vkCreateInstance;
+    vkDestroyInstance;
+    vkEnumerateInstanceVersion;
+    vkEnumerateInstanceExtensionProperties;
+    vkEnumerateInstanceLayerProperties;
+  local: *;
+};

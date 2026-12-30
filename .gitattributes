@@ -1,0 +1,4 @@
+# Native overlay checks and release digests require byte-preserving checkouts.
+* -text
+*.png binary
+*.ttf binary

@@ -1,0 +1,158 @@
+{
+  "src/CMakeLists.txt": {
+    "after": "aef2ebbcb34d17b164f6da9412027cc86e437bec7acf74ab60d6ccd88598dc39",
+    "before": "7765a350940968b3762b49327917633ecec08438f2349caaa1a2e56332f2744c"
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/CMakeLists.txt": {
+    "after": "c3acf7cec736720cc89c15369c292f99681749a742e2ace79e4f76d5ec96a6ca",
+    "before": "bd799f4d96277e3b94bc02dbe8fcb1213970ad5726a07bc70e89b0a7e37c2740"
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/src/android/android_pgo_dump.cpp": {
+    "after": null,
+    "before": "cae94b490d7278813b5d8ae051d747461ec53b3815677d7c82503782c64d5d92"
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/src/android/android_power.cpp": {
+    "after": "467290420097fc0816c4295a584245ff030799e03c2c4e9173653a6fbaea672d",
+    "before": "a12fdb754eb708d73ba3ff399647ef946255a249b5e88b65e0cd3a6c639f28b3"
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/src/android/graphics_policy.h": {
+    "after": "5196c9d9ef0f67340f786e52094479fce972b241c2d2a1fb04d353e2719117a4",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/src/gta4_frontend_hooks.cpp": {
+    "after": "10c74da1b3a0b48b4f720a7c88a9c99415748b723f9ce108f768a4ed57fc96d3",
+    "before": "9919214695aee6b693ca44b667db5bb59a7aa04d2c1004aec0da2b1a40c33bd0"
+  },
+  "src/glue/rexglue-sdk-main/gta4-recomp/src/gta4_native_hooks.cpp": {
+    "after": "77e6aeee1c37af3fbf74ac470352cfe04f0408c8b4c8a5535e676ea015b16705",
+    "before": "52561edb19ee5b2774b1cd0cf0b9138c5418dc21bd7a8038e54ce8dba4706465"
+  },
+  "src/glue/rexglue-sdk-main/include/rex/ui/vulkan/liberty_frames.h": {
+    "after": "70e63c49c76501c95e70efc204aa0d4476911b615dade7dd03cbc3301b5aca11",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/include/rex/ui/vulkan/liberty_wsi_sync.h": {
+    "after": "18096768dfb42e0b467e4bdb42637c9ec04fc4c1a8e52182de0b6d7058140103",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/include/rex/ui/vulkan/presenter.h": {
+    "after": "e177e0fe494bd5b5cc7f108e77d31416401f49304d1cc2ce4270bdc7a54d7032",
+    "before": "d6ee11a549745c47fb3ec60dec7e50fad0f5922da2b4360c1aac8c8af0227441"
+  },
+  "src/glue/rexglue-sdk-main/src/core/threading_posix.cpp": {
+    "after": "33b21a68a739ac5665d8d6cfa74370a378fdfd6d7122b1623367395be52dac75",
+    "before": "e70672d950593aa5db0dd489b6ee3c8ed32856e0f4a6d417704f4ec51b3eba3a"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/CMakeLists.txt": {
+    "after": "d4a91ad6bc41657d1f977411255450c76c4861f78f8c00535f32dcdf9f07ed52",
+    "before": "5be2253304f10d9b5ca371ee56bc8c338471be6ff3a83bbec4087bf9e3edb27f"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/android_pgo_dump.cpp": {
+    "after": null,
+    "before": "05b18b1be7a926a0b0c1414dba428f87ff9795c4faf82c2b62a79b5ff3b59194"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/graphics_system.cpp": {
+    "after": "98045a48b50f6202a6a1bab51058dbe6647620015c19402c51366e2a649e36a3",
+    "before": "9b469a9a9a3c289b75f33e460c9e6a75af02b4b3248c3a8b90f7d43a23bca12e"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/graphics_system.h": {
+    "after": "fe3164fc48b86a9a575e888e8603eed4a1dfc4b5f7f16451985794db499b3e3a",
+    "before": "28ed0c02cffc29085a47ae68445072aa68094c43513eeb795cc497cc306bd005"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/liberty_draw_stream.h": {
+    "after": "bde1c876bad7c85f3fb504a3e537053db772f2699a1bb3ac8c26fbde0f844fb5",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/liberty_driver_cache.h": {
+    "after": "561b5c7037b889349c6cb41017817bf092701dc6b20c6820aa0c69d839a84bc8",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/liberty_vertex_reuse.h": {
+    "after": "ca174f8fd8ddb762ec3ed973954abecc921525dd0b0d0ab5b074019e88404bd4",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/ln_flow.h": {
+    "after": null,
+    "before": "613d985a7ca2144fd8334f471ee34083a7ad90c1100e328f7244bf903787a5d6"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/ln_lsfg.h": {
+    "after": null,
+    "before": "21217b5cbd4e60a7c0d41a3b3481d82cf39f05a74fbe41b484f0944c99a27330"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/native_draw_state_cache.h": {
+    "after": "69cac6dfff97b9876667650c33ad4d342e069bea2ade384716510497c0978d20",
+    "before": "61117aee83536ff4a0bad55da8b3540fd0030bbb428e4938318df3d202562722"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/native_owned_commands.h": {
+    "after": "28f0945512746245b9e564684bb6c5fc3763d4cfcad1389e99b4d5a043a7244e",
+    "before": "00e209452c401970ed5bf58b1e5eb1ea6d31054441053a11192a962ec8f3eeec"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/native_pipeline_lookup_memo.h": {
+    "after": "a53ae66d3f26ab8cb081e1585a07764cd2e0e86e075f6b4cc2019a414c774c23",
+    "before": "9e57cb13239f355903b359b8a36a77004cabbba633d9feec98d2efca61e1705b"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/native_snapshot_resource.h": {
+    "after": "bf43a95f38f9d51f399548fb6d8e45724357935a7e302f3bab2ce7880fcd653e",
+    "before": "4ff9cfe08df37ef63d63380da588a2994250cc09315e7a3abc035bfb298939b4"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/overdrive.h": {
+    "after": "f23aab11ad27a1491256e920adb8230500d4043be3f326c161afdb5e425262df",
+    "before": "e1d1ae14e03fbe31a669ca369e54b5dad8e1ff8511a1a0e493e0f56f998a0925"
+  },
+  "src/glue/rexglue-sdk-main/src/graphics/gta4_native/stateful_constant_state.h": {
+    "after": "be31b1f7e24e5a17d1312fccd4e02a7dbd1dd20140cd2417aa24e6e6599cf1b1",
+    "before": "612c6c5906664f0863ca7c28f9ab92dbb6b3684a8753393d480899f8c89363db"
+  },
+  "src/glue/rexglue-sdk-main/src/system/CMakeLists.txt": {
+    "after": "2d1455c0359a605e085d1aa2729fa9a1506c3e1b30a43fb4c7380ebfa07e6ec7",
+    "before": "56471e56d7a466ab092a893e583dddf7a1509ce31947dcf92c7e94116cb3fa17"
+  },
+  "src/glue/rexglue-sdk-main/src/ui/CMakeLists.txt": {
+    "after": "b8b6c9410bf31896b906afce473e3bb4117d3b40a5621340d894a404a41c7cb9",
+    "before": "4e61730766fb13c4d716c13ed8736c6f05e63c29ebf49da1d7aab99e49ed4478"
+  },
+  "src/glue/rexglue-sdk-main/src/ui/presenter.cpp": {
+    "after": "e4ccf28a1e878df715ae3d0d3e95893dd220b209289ef0dd57f13dd69c3b4070",
+    "before": "a6fab4be4586f777c806e9f003c4a57757336ea63891a14291c1da1a56670154"
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_cycle.h": {
+    "after": "2f9e1aaf360f0fecd3480cdcd8df999868327532cd6a6071c935400cb89ad14b",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_lsfg.h": {
+    "after": "b786dae2d9fe45e4a05ee7bed64b57f8207ff196a39ac429f5a2198ef4672b79",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_lsfg_panel.h": {
+    "after": "102083de4e84c5bb41994f9ba3ab88ccbb56d13116189f52e3f71bd69c99d24c",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_original_guide.h": {
+    "after": "b57e90a95b9169b49010ecab82d5c0352e7b5d802744adfa406b47a3c3c0a6c8",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_pair_rate.h": {
+    "after": "5cd7233f20901bb0206bf213e67782399a7be0b04e21538d69c6cf692706cc7f",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_present_meter.h": {
+    "after": "469d97955ada5176d3232d6f03149a7d544afb2d9e3676d92f24868b4ee94d9e",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/thor_swapchain.h": {
+    "after": "0d8c320ed8f3208bc4f16a45bab3ed26c844d830bc746abf8363c14487046f34",
+    "before": null
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/vulkan_device.cpp": {
+    "after": "dcb37780f17fd1e8755f0451d97b0161e8ba31b502fd32454de9439bc897021d",
+    "before": "5fc5cf0509aa3dbc38483ce91414888fe7f837557b535abf8529ed98ba1bebff"
+  },
+  "src/glue/rexglue-sdk-main/src/ui/vulkan/vulkan_presenter.cpp": {
+    "after": "d8534db921e973bc5e95df20969d540dc2ae554516ad6bad18fc2b69c27ee23b",
+    "before": "a52c7e27c03dee3365844f910579ab995d79b5cb47c2229396d4313875ed1b9d"
+  },
+  "src/glue/rexglue-sdk-main/tools/gta4_shader_override_compiler.py": {
+    "after": "6d03866c91e53f7a77fa08a344a3a7bd32c35f5747aa4abe948d2056c351bd73",
+    "before": "02411c55cd9422265da12f2c1c2677e311f819f1e683d39027668fc19e139d74"
+  }
+}
