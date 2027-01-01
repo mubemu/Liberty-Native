@@ -28,7 +28,7 @@ You need your own game and update, space for the installed game, and around 1.5 
 
 ## Compatibility
 
-Android 10 or later, ARM64 and Vulkan 1.2 are required. Fresh builds use the Xenos Vulkan backend. The Android toolchain was exercised with an existing translation. **A full retail-disc install, gameplay and FPS on the Thor have not been verified for 1.1.0.**
+Android 10 or later, ARM64 and Vulkan 1.2 are required. Fresh builds use the Xenos Vulkan backend. The Android toolchain was exercised with an existing translation.
 
 ## Source
 
