@@ -306,7 +306,7 @@ final class ReleaseMenu extends ViewGroup {
             Entry row=model.rows.get(current);
             art.text(c,current==0?model.caption:row.name,art.body,46,55,249,381,CANVAS);
             paragraph(c,row.hint,57,306,365,6,MUTED,24);
-            art.text(c,"v1.1.0",art.body,19,57,588,312,0xffb7cbc2);
+            art.text(c,"v1.1.1",art.body,19,57,588,312,0xffb7cbc2);
             for(float y:new float[]{top+step+7,top+step*7+21})
                 c.drawLine(540,y,1220,y,art.line(0x2517271f,1));
         }else sectionTitle(c);

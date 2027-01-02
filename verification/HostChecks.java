@@ -34,24 +34,98 @@ public final class HostChecks {
     }
     private static void verifyGraphics()throws Exception{
         for(GraphicsLaunchPolicy.Preset preset:GraphicsLaunchPolicy.Preset.values()){
-            List<String> args=new ArrayList<>(Arrays.asList("--gpu_plugin=gta4-native","--keep-option=true",
-                    "--gta4_profile_native_detailed_gpu=true","--gta4_native_max_queued_frames=9"));
+            List<String> args=new ArrayList<>(Arrays.asList("--gpu_plugin=xenos","--gpu_plugin","xenos","--keep-option=true",
+                    "--gta4_profile_native_detailed_gpu=true","--gta4_native_vector_fonts=true","--gta4_native_max_queued_frames=9"));
             GraphicsLaunchPolicy.apply(args,preset,30,false);
+            check(args.contains("--gta4_native_vector_fonts=true"),"Legacy font setting lost");
             GraphicsLaunchPolicy.forOnDevice(args);
             List<String> first=new ArrayList<>(args);
             GraphicsLaunchPolicy.apply(args,preset,30,false);
             GraphicsLaunchPolicy.forOnDevice(args);
             check(first.equals(args),"Applying the policy twice changed launch arguments");
-            check(args.contains("--keep-option=true")&&args.contains("--gpu_plugin=xenos")
+            check(args.contains("--keep-option=true")&&java.util.Collections.frequency(args,"--gpu_plugin=gta4-native")==1
                     &&args.contains("--gta4_draw_distance_scale="+preset.distance)
                     &&args.contains("--gta4_traffic_density_scale="+preset.density),"Preset "+preset.name());
-            check(args.stream().noneMatch(arg->arg.contains("gta4-native")||arg.contains("profile_native")
-                    ||arg.contains("native_max_queued")),"Unsupported graphics flags");
+            check(args.stream().noneMatch(arg->arg.contains("xenos")||arg.contains("profile_native")) &&
+                    args.contains("--gta4_native_max_queued_frames=2") &&
+                    args.contains("--gta4_native_keep_draw_state=true") &&
+                    args.contains("--gta4_native_vector_fonts=false") &&
+                    !args.contains("--gta4_native_vector_fonts=true") &&
+                    args.contains("--gta4_native_batch_texture_uploads=true") &&
+                    args.contains("--gta4_native_keep_dynamic_viewport_scissor=true") &&
+                    !args.contains("--gta4_native_max_queued_frames=9"),"Native graphics flags");
+            GraphicsLaunchPolicy.apply(args,preset,60,false);
+            GraphicsLaunchPolicy.forOnDevice(args);
+            check(args.contains("--gta4_frame_limit=60") && !args.contains("--gta4_frame_limit=30")
+                    && args.contains("--gta4_native_frame_generation=off")
+                    && args.contains("--gta4_output_height_cap="+(preset==GraphicsLaunchPolicy.Preset.PERFORMANCE ? "540":"720")),
+                    "Native 60 preset "+preset.name());
+            GraphicsLaunchPolicy.apply(args,preset,60,true);
+            GraphicsLaunchPolicy.forOnDevice(args);
+            check(args.contains("--gta4_frame_limit=30") && !args.contains("--gta4_frame_limit=60")
+                    && args.contains("--gta4_draw_distance_scale=1.0"),"Safe mode defaults");
         }
+    }
+    private static void verifyCache(Path temp)throws Exception {
+        Path cache=folder(temp,"cache"),work=folder(temp,"cachetest"),objects=folder(work,"objects");
+        String id=textHash("recipe")+"-"+textHash("game"),source=textHash("source");
+        List<String> names=Arrays.asList("gta4_init.cpp","gta4_register.cpp","gta4_recomp.0.cpp","liberty_hooks.cpp");
+        String index=id+"\n"+textHash("header")+"\n";
+        for(String name:names)index+=name+" "+source+"\n";
+        AtomicRecord.write(work.resolve("translation"),index.getBytes(StandardCharsets.US_ASCII));
+        byte[] unit=new byte[64];
+        unit[0]=127;unit[1]='E';unit[2]='L';unit[3]='F';unit[4]=2;unit[5]=1;unit[16]=1;unit[18]=(byte)183;
+        for(String name:names){
+            Path obj=objects.resolve(name+".o");
+            Files.write(obj,unit);
+            String stamp=textHash(index)+"\n"+name+"\n"+source+"\n"+hash(obj)+"\n";
+            AtomicRecord.write(objects.resolve(name+".ok"),stamp.getBytes(StandardCharsets.US_ASCII));
+        }
+        Files.write(objects.resolve("foreign"),unit);
+        BuildCache.keep(cache,work);
+        check(directory(objects),"Saved an unexpected file");
+        Files.delete(objects.resolve("foreign"));
+        BuildCache.keep(cache,work);
+        if(cache.toFile().getUsableSpace()>=1L<<30){
+            check(Files.notExists(objects),"Object cache was not saved");
+            folder(work,"objects");
+            BuildCache.restore(cache,work);
+            check(Files.notExists(objects.resolve("translation")),"Overwrote a partial build");
+            Files.delete(objects);
+            BuildCache.restore(cache,work);
+        }
+        check(BuildCache.verifiedObjects(objects,id,()->false).size()==4,"Complete cache was ignored");
+        expectFailure("cancelled cache restore",()->BuildCache.verifiedObjects(objects,id,()->true));
+        check(BuildCache.verifiedObjects(objects,id+"new",()->false)==null,"Wrong build identity");
+        check(!MobileBuilder.matches(objects,names.get(0),textHash("edited"),textHash(index)),"Changed source");
+        Path file=objects.resolve(names.get(0)+".o");
+        unit[32]=1;Files.write(file,unit);
+        check(BuildCache.verifiedObjects(objects,id,()->false)==null,"Damaged object");
+        unit[32]=0;Files.write(file,unit);
+        Files.writeString(objects.resolve("translation"),index.replace(names.get(0),"../x"));
+        check(BuildCache.verifiedObjects(objects,id,()->false)==null,"Invalid cache entry");
+        Files.writeString(objects.resolve("translation"),index);
+        Files.delete(file);
+        check(BuildCache.verifiedObjects(objects,id,()->false)==null,"Evicted object");
     }
     public static void main(String[] args)throws Exception{
         Path temp=Paths.get(args[0]),game=folder(temp,"game"),input=game.resolve("default.xex");
-        verifyFrames(temp);verifyGraphics();
+        verifyFrames(temp);verifyGraphics();verifyCache(temp);
+        String grant=textHash("selected");
+        String linked="format=1\nrpf_layout=iso\niso_id="+grant+"\n";
+        check(IsoRecord.identifier(linked).equals(grant),"ISO identifier");
+        check(IsoRecord.identifier("rpf_layout=original\n").isEmpty(),"Full copy");
+        expectFailure("missing ISO identifier",()->IsoRecord.identifier("rpf_layout=iso\n"));
+        expectFailure("ambiguous storage",()->IsoRecord.identifier(linked+"rpf_layout=original\n"));
+        expectFailure("direct document path",()->IsoRecord.identifier(linked.replace(grant,"content://test")));
+        expectFailure("duplicate ISO identifier",()->IsoRecord.identifier(linked+"iso_id="+grant+"\n"));
+        Path drivers=folder(temp,"drivers");
+        Path slot=folder(drivers,VerifiedTurnipZ.DIRECTORY);
+        AtomicRecord.write(slot.resolve("meta.json"),new byte[]{1});
+        expectFailure("corrupt installed driver",()->VerifiedTurnipZ.alreadyInstalled(drivers));
+        // An occupied slot must fail locally before opening any connections.
+        expectFailure("overwriting a different installed driver",()->VerifiedTurnipZ.downloadAndInstall(drivers));
+        check(Files.size(slot.resolve("meta.json"))==1,"Modified another driver");
         expectFailure("missing update",()->inputId(game));
         AtomicRecord.write(input,"fixture".getBytes(StandardCharsets.UTF_8));
         AtomicRecord.write(game.resolve("default.xexp"),new byte[]{0x4});

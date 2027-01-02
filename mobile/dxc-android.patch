@@ -1,0 +1,111 @@
+diff --git a/include/dxc/Support/WinIncludes.h b/include/dxc/Support/WinIncludes.h
+index b1c25ec3..eb4544f0 100644
+--- a/include/dxc/Support/WinIncludes.h
++++ b/include/dxc/Support/WinIncludes.h
+@@ -10,7 +10,15 @@
+ 
+ #pragma once
+ 
+-#ifdef _MSC_VER
++#if defined(__MINGW32__)
++#define NOMINMAX 1
++#define WIN32_LEAN_AND_MEAN 1
++#define STRSAFE_NO_DEPRECATE 1
++#include <windows.h>
++#include <strsafe.h>
++#include <wrl/client.h>
++template<class T> using CComPtr = Microsoft::WRL::ComPtr<T>;
++#elif defined(_MSC_VER)
+ 
+ // mingw-w64 tends to define it as 0x0502 in its headers.
+ #undef _WIN32_WINNT
+diff --git a/lib/Support/MSFileSystemBasic.cpp b/lib/Support/MSFileSystemBasic.cpp
+index 32818214..55fe8ea2 100644
+--- a/lib/Support/MSFileSystemBasic.cpp
++++ b/lib/Support/MSFileSystemBasic.cpp
+@@ -12,7 +12,7 @@
+ //                                                                           //
+ ///////////////////////////////////////////////////////////////////////////////
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) && !defined(__MINGW32__)
+ 
+ #include "dxc/Support/WinIncludes.h"
+ 
+diff --git a/lib/Support/assert.cpp b/lib/Support/assert.cpp
+index 75111ea4..b6056503 100644
+--- a/lib/Support/assert.cpp
++++ b/lib/Support/assert.cpp
+@@ -25,6 +25,9 @@ void llvm_assert_trap(const char *_Message, const char *_File, unsigned _Line,
+ #ifdef _WIN32
+ #include "dxc/Support/Global.h"
+ #include "windows.h"
++#ifdef __MINGW32__
++#define OutputDebugFormatA(...) fprintf(stderr, __VA_ARGS__)
++#endif
+ 
+ void llvm_assert(const char *Message, const char *File, unsigned Line,
+                  const char *Function) {
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -24,6 +24,14 @@
+ endif()
+ 
+ project(LLVM)
++if(ANDROID)
++  # Quote as compile options, never as space-separated driver flags at link time.
++  add_compile_options("-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=/dxc"
++                      "-ffile-prefix-map=${CMAKE_CURRENT_BINARY_DIR}=/build"
++                      "-ffile-prefix-map=${CMAKE_ANDROID_NDK}=/ndk"
++                      -fdebug-compilation-dir=/dxc -g0)
++  add_link_options("-Wl,-z,max-page-size=16384,-z,relro,-z,now,--strip-debug")
++endif()
+ 
+ # The following only works with the Ninja generator in CMake >= 3.0.
+ set(LLVM_PARALLEL_COMPILE_JOBS "" CACHE STRING
+--- a/lib/DxcSupport/Unicode.cpp
++++ b/lib/DxcSupport/Unicode.cpp
+@@ -52,8 +52,10 @@
+   }
+ 
+   size_t rv;
++#if !defined(__ANDROID__)
+   const char *prevLocale = setlocale(LC_ALL, nullptr);
+   setlocale(LC_ALL, "en_US.UTF-8");
++#endif
+   if (lpMultiByteStr[cbMultiByte - 1] != '\0') {
+     char *srcStr = (char *)malloc((cbMultiByte + 1) * sizeof(char));
+     strncpy(srcStr, lpMultiByteStr, cbMultiByte);
+@@ -64,8 +66,10 @@
+     rv = mbstowcs(lpWideCharStr, lpMultiByteStr, cchWideChar);
+   }
+ 
++#if !defined(__ANDROID__)
+   if (prevLocale)
+     setlocale(LC_ALL, prevLocale);
++#endif
+ 
+   if (rv == (size_t)cbMultiByte)
+     return rv;
+@@ -108,8 +112,10 @@
+   }
+ 
+   size_t rv;
++#if !defined(__ANDROID__)
+   const char *prevLocale = setlocale(LC_ALL, nullptr);
+   setlocale(LC_ALL, "en_US.UTF-8");
++#endif
+   if (lpWideCharStr[cchWideChar - 1] != L'\0') {
+     wchar_t *srcStr = (wchar_t *)malloc((cchWideChar + 1) * sizeof(wchar_t));
+     wcsncpy(srcStr, lpWideCharStr, cchWideChar);
+@@ -120,8 +126,10 @@
+     rv = wcstombs(lpMultiByteStr, lpWideCharStr, cbMultiByte);
+   }
+ 
++#if !defined(__ANDROID__)
+   if (prevLocale)
+     setlocale(LC_ALL, prevLocale);
++#endif
+ 
+   if (rv == (size_t)cchWideChar)
+     return rv;

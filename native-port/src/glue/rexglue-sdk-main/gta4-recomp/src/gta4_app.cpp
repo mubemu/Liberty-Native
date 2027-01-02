@@ -17,7 +17,6 @@
 #include <rex/graphics/gta4_native/hdr_policy.h>
 #include <rex/graphics/gta4_native/supersampling_policy.h>
 #include <rex/graphics/video_mode_util.h>
-#include <rex/kernel/xboxkrnl/threading.h>
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/runtime.h>
@@ -46,8 +45,10 @@
 
 #if REX_PLATFORM_ANDROID
 #include <android/log.h>
-#include <fcntl.h>
-#include <sys/ioctl.h>
+#include <charconv>
+#include <cstdlib>
+#include <rex/filesystem/vfs.h>
+#include "android/selected_disc.h"
 #include <unistd.h>
 #include <cctype>
 #include <dirent.h>
@@ -659,6 +660,26 @@ std::optional<rex::PathConfig> GTA4App::OnFinalizePaths(
   }
 
   if (ready && !force_install && !force_dlc) {
+#if REX_PLATFORM_ANDROID
+    // The activity overwrites this value after applying user environment files.
+    // It holds the original read-only Android descriptor until the game closes.
+    linked_disc_.reset();
+    const char* value = std::getenv("LN_SELECTED_ISO_FD");
+    if (value && *value) {
+      int fd = -1;
+      const char* end = value + std::strlen(value);
+      const auto parsed = std::from_chars(value, end, fd);
+      if (parsed.ec == std::errc() && parsed.ptr == end && fd >= 0 &&
+          gta4::install::InspectSelectedSource({}, fd).supported()) {
+        linked_disc_ = gta4::install::OpenSelectedImage(fd, "\\Device\\Cdrom0");
+      }
+      if (!linked_disc_ || !linked_disc_->ResolvePath("default.xex")) {
+        REXLOG_ERROR("The selected ISO is unavailable. Select it again in Game files.");
+        app_context().QuitFromUIThread();
+        return std::nullopt;
+      }
+    }
+#endif
     std::error_code error;
     const auto update_root = paths.game_data_root / "update";
     if (std::filesystem::is_directory(update_root, error)) {
@@ -693,7 +714,7 @@ void GTA4App::OnPreSetup(rex::RuntimeConfig& config) {
   rex::input::mnk::SetNativeControllerCompatibilityBindings(
       gta4::input::KeyboardControllerBindings());
   if (!config.graphics && config.gpu_plugin.empty()) {
-    config.gpu_plugin = "xenos";
+    config.gpu_plugin = "gta4-native";
   }
 
   // Resolve the backend-dependent combination before the AA controller latches
@@ -815,81 +836,12 @@ void GTA4App::OnPreSetup(rex::RuntimeConfig& config) {
 REXCVAR_DEFINE_BOOL(android_pin_hot_threads, false, "GTA IV/Performance",
                     "Keep the busiest threads (renderer stages, game logic) on the big CPU cores");
 
-REXCVAR_DEFINE_BOOL(android_gpu_turbo, false, "GTA IV/Performance",
-                    "Keep the Adreno GPU at its highest clock (kgsl power control off, as "
-                    "libadrenotools' adrenotools_set_turbo does): more heat and battery use");
-
-REXCVAR_DEFINE_BOOL(android_thermal_log, true, "GTA IV/Performance",
-                    "Log the GPU thermal level, clocks and temperature and the CPU clock limits "
-                    "every 5 seconds");
+// Legacy flags remain parseable for existing profiles. The release leaves
+// clock control to Android and never collects per-thread diagnostic counters.
+REXCVAR_DEFINE_BOOL(android_gpu_turbo, false, "GTA IV/Performance", "Legacy setting, ignored");
+REXCVAR_DEFINE_BOOL(android_thermal_log, false, "GTA IV/Performance", "Legacy setting, ignored");
 
 namespace {
-
-// kgsl power control (KGSL_PROP_PWRCTRL through IOCTL_KGSL_SETPROPERTY): 0
-// pins the GPU at its highest power level, 1 gives scaling back to the
-// governor. The setting is device-wide and outlives the process, so the game
-// applies its own value at start (turbo off included) and restores scaling
-// when it shuts down normally. Without root it works on kgsl devices only.
-void ApplyGpuTurbo(bool turbo) {
-  struct KgslSetProperty {
-    unsigned int type;
-    void* value;
-    size_t size;
-  };
-  constexpr unsigned int kKgslPropPowerControl = 0xE;
-  uint32_t enable = turbo ? 0u : 1u;
-  KgslSetProperty property{kKgslPropPowerControl, &enable, sizeof(enable)};
-  const int fd = open("/dev/kgsl-3d0", O_RDWR | O_CLOEXEC);
-  if (fd < 0) return;
-  const int result = ioctl(fd, _IOW(0x09, 0x32, KgslSetProperty), &property);
-  close(fd);
-  __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp", "gpu-turbo: %s (%s)",
-                      turbo ? "on" : "off", result == 0 ? "applied" : "refused");
-}
-
-// Handhelds throttle the GPU on junction temperature, and the frame rate then
-// follows its clock ceiling, not the scene (seen in skate3-android). Logging
-// the kgsl and cpufreq state shows whether a slower session is the device
-// heating up rather than the game.
-void StartThermalLog() {
-  std::thread([] {
-    bool turbo = REXCVAR_GET(android_gpu_turbo);
-    ApplyGpuTurbo(turbo);
-    const auto read = [](const char* path) {
-      std::ifstream file(path);
-      std::string value;
-      std::getline(file, value);
-      return value.empty() ? std::string("?") : value;
-    };
-    for (;;) {
-      std::this_thread::sleep_for(std::chrono::seconds(5));
-      if (REXCVAR_GET(android_gpu_turbo) != turbo) {
-        turbo = !turbo;
-        ApplyGpuTurbo(turbo);
-      }
-      if (!REXCVAR_GET(android_thermal_log)) continue;
-      const std::string kgsl = "/sys/class/kgsl/kgsl-3d0/";
-      std::string cpu_limits;
-      for (int cpu : {0, 4, 7}) {
-        cpu_limits += read(("/sys/devices/system/cpu/cpu" + std::to_string(cpu) +
-                            "/cpufreq/scaling_max_freq").c_str());
-        cpu_limits += cpu == 7 ? "" : "/";
-      }
-      // Guest threads spinning on yields (pinyon-shift found a title loop that
-      // gave up after 1000 of them, which return at once on the host).
-      const std::string yields = rex::kernel::xboxkrnl::TakeYieldCountSummary(4);
-      __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
-                          "thermal: gpu-level=%s gpu-max=%s gpu-clk=%s gpu-busy=%s gpu-temp=%s "
-                          "cpu-max-khz=%s yields/spins-5s=%s",
-                          read((kgsl + "thermal_pwrlevel").c_str()).c_str(),
-                          read((kgsl + "max_gpuclk").c_str()).c_str(),
-                          read((kgsl + "gpuclk").c_str()).c_str(),
-                          read((kgsl + "gpu_busy_percentage").c_str()).c_str(),
-                          read((kgsl + "temp").c_str()).c_str(), cpu_limits.c_str(),
-                          yields.empty() ? "none" : yields.c_str());
-    }
-  }).detach();
-}
 
 // The scheduler often places the renderer's pipeline stages and the game
 // threads on the little cores for a while, and the slowest stage holds up the
@@ -973,60 +925,27 @@ void StartHotThreadPinning() {
   }).detach();
 }
 
-// Tuning without a relaunch: files/live_cvars.txt is re-read whenever it
-// changes, one --name=value per line. Settings the title latches at startup
-// still need a restart; per-frame ones (draw distance, density) apply live.
-void StartLiveCvarWatcher(std::filesystem::path path) {
-  std::thread([path = std::move(path)] {
-    std::filesystem::file_time_type applied{};
-    for (;;) {
-      std::this_thread::sleep_for(std::chrono::seconds(1));
-      std::error_code error;
-      const auto stamp = std::filesystem::last_write_time(path, error);
-      if (error || stamp == applied) {
-        continue;
-      }
-      applied = stamp;
-      std::ifstream file(path);
-      std::string line;
-      while (std::getline(file, line)) {
-        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
-        if (line.empty() || line[0] == '#') continue;
-        const size_t start = line.find_first_not_of('-');
-        const size_t equals = line.find('=');
-        if (start == std::string::npos || equals == std::string::npos || equals <= start) continue;
-        const std::string name = line.substr(start, equals - start);
-        const std::string value = line.substr(equals + 1);
-        if (name == "gta4_profile_start") {
-          // Arms one native-renderer profile capture from inside gameplay
-          // (see gta4_profile_native_autostart).
-          using StartFn = int (*)();
-          void* plugin = dlopen("librexgpu-gta4-native.so", RTLD_NOW | RTLD_NOLOAD);
-          auto start_fn =
-              plugin ? reinterpret_cast<StartFn>(dlsym(plugin, "rex_gta4_native_profile_start"))
-                     : nullptr;
-          const bool started = start_fn && start_fn();
-          __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp", "live profile capture %s",
-                              started ? "armed" : "unavailable");
-          continue;
-        }
-        const bool ok = rex::cvar::SetFlagByName(name, value);
-        __android_log_print(ok ? ANDROID_LOG_WARN : ANDROID_LOG_ERROR, "LibertyRecomp",
-                            "live-cvar %s=%s %s", name.c_str(), value.c_str(),
-                            ok ? "applied" : "rejected");
-      }
-    }
-  }).detach();
-}
-
 }  // namespace
 #endif
 
 void GTA4App::OnPostSetup() {
 #if REX_PLATFORM_ANDROID
-  StartLiveCvarWatcher(rex::filesystem::GetUserFolder() / "live_cvars.txt");
-  StartHotThreadPinning();
-  StartThermalLog();
+  if (linked_disc_) {
+    // The runtime has already opened the local base executable and its sibling
+    // title update. Keep update:, DLC storage and saves on their original mounts.
+    auto* fs = runtime()->file_system();
+    if (!fs->RegisterDevice(std::move(linked_disc_))) {
+      REXLOG_ERROR("Could not attach the selected ISO");
+      app_context().QuitFromUIThread();
+      return;
+    }
+    for (const char* drive : {"game:", "d:"}) {
+      fs->UnregisterSymbolicLink(drive);
+      fs->RegisterSymbolicLink(drive, "\\Device\\Cdrom0");
+    }
+    __android_log_print(ANDROID_LOG_INFO, "LibertyInstall", "Mounted read-only ISO for game data");
+  }
+  if (REXCVAR_GET(android_pin_hot_threads)) StartHotThreadPinning();
 #endif
   gta4::presentation::InitializeOptions();
   rex::graphics::gta4_native::InitializeAntiAliasingController();
@@ -1375,9 +1294,6 @@ bool GTA4App::OnWindowCloseRequested() {
 }
 
 void GTA4App::OnShutdown() {
-#if REX_PLATFORM_ANDROID
-  if (REXCVAR_GET(android_gpu_turbo)) ApplyGpuTurbo(false);
-#endif
   gta4::streaming::FinishTrace();
   if (entitlement_service_) {
     entitlement_service_->SetConnectionRestoredHandler({});

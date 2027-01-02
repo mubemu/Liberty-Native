@@ -44,6 +44,9 @@ class GTA4App final : public rex::ReXApp {
   std::optional<rex::PathConfig> OnFinalizePaths(
       const rex::PathConfig& defaults, std::function<void(rex::PathConfig)> resume) override;
 
+#if REX_PLATFORM_ANDROID
+  std::unique_ptr<rex::filesystem::Device> linked_disc_;
+#endif
   void OnPostSetup() override;
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override;
   bool RequiresSynchronizedInitialThreadResume() const override;

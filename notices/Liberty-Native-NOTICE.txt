@@ -1,5 +1,5 @@
-Liberty Native 1.1.0 for Android ARM64
-Public Android client and native integration changes, 30 December 2026
+Liberty Native 1.1.1 for Android ARM64
+Public Android client and native integration changes, 2 January 2027
 
 This independent project builds on Liberty Recompiled, the LibertyRecompAndroid
 port, ReXGlue and Xenia. This release includes an offline Android compiler, a
@@ -7,6 +7,11 @@ Vulkan renderer, a controller launcher and verified setup tools. Players
 supply their own disc and Title Update 8. The game-specific module is built
 on the player's device. The launcher adapts Lollipop Native's menu and uses
 the Barlow font. See OFL-Barlow.txt and the toolchain and SDK notices.
+
+The title-specific Vulkan renderer uses the player's own shader data.
+The translator includes XenosRecomp (see XenosRecomp.txt), Microsoft
+DirectX Shader Compiler (DXC-license.txt), DirectX Headers, SPIRV-Headers
+and SPIRV-Tools (see their DXC notices). For SMAA see SMAA.txt.
 
 The Android proxy adapts andrewnakas/skate3-android and the skate3-pocket
 work credited there. See skate3-android-LICENSE.txt, libadrenotools-LICENSE
@@ -24,7 +29,7 @@ archive contains LICENSES.txt. Matching driver source is distributed in
 MubEmu-Turnip-360-Source.zip on the same GitHub release.
 
 The complete source for this client and the native integration changes is
-available at https://github.com/mubemu/Liberty-Native/releases/tag/v1.1.0
+available at https://github.com/mubemu/Liberty-Native/releases/tag/v1.1.1
 See LibertyRecomp-COPYING and the individual component notices. The client
 requires your own compatible game and title update.
 

@@ -2,6 +2,8 @@
 
 #include <atomic>
 #include <filesystem>
+#include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -24,6 +26,10 @@ struct Selection {
   std::filesystem::path update_source;
   std::vector<DlcSelection> dlc_sources;
   int selected_disc_fd = -1;  // Borrowed only during Install.
+  std::string linked_iso_id;  // Hash of the retained Android read grant, or empty for a full copy.
+  // The receiver must consume the validated views synchronously. It can start
+  // compiling private copies, but publication still requires a successful install.
+  std::function<bool(std::span<const uint8_t>, std::span<const uint8_t>)> on_pair;
 };
 
 struct Progress {

@@ -79,6 +79,11 @@ final class VerifiedTurnipZ {
     }
 
     static Path downloadAndInstall(Path root)throws IOException {
+        // A repeat tap can finish offline, but only after checking both pinned files.
+        synchronized(VerifiedTurnipZ.class) {
+            Path installed=existing(root);
+            if(installed!=null)return installed;
+        }
         // No authentication or account credentials are needed for this public asset.
         return install(root,download());
     }
@@ -103,7 +108,7 @@ final class VerifiedTurnipZ {
                 long length=c.getContentLengthLong();
                 if(length!=-1&&length!=ZIP_LENGTH)throw new IOException("Release size changed");
                 try(InputStream in=c.getInputStream()){
-                    byte[] bytes=new byte[ZIP_LENGTH+1];
+                    byte[] bytes=new byte[ZIP_LENGTH];
                     int used=0;
                     while(used<bytes.length){
                         if(System.nanoTime()-start>NETWORK_LIMIT_NS)throw new IOException("Download timed out");
@@ -112,8 +117,8 @@ final class VerifiedTurnipZ {
                         if(n==0)throw new IOException("Incomplete download");
                         used+=n;
                     }
-                    if(used!=ZIP_LENGTH)throw new IOException("Release size changed");
-                    return java.util.Arrays.copyOf(bytes,ZIP_LENGTH);
+                    if(used!=ZIP_LENGTH||in.read()!=-1)throw new IOException("Release size changed");
+                    return bytes;
                 }
             }finally{c.disconnect();}
         }

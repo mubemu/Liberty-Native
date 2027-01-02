@@ -25,10 +25,11 @@ class SelectedImage final : public rex::memory::MappedMemory {
     return std::make_unique<SelectedImage>(mapped, bytes);
   }
 };
-inline std::unique_ptr<rex::filesystem::DiscImageDevice> OpenSelectedImage(int fd) {
+inline std::unique_ptr<rex::filesystem::DiscImageDevice> OpenSelectedImage(
+    int fd, std::string_view mount = "selected:") {
   auto mapping = SelectedImage::Map(fd);
   if (!mapping) return {};
-  auto image = std::make_unique<rex::filesystem::DiscImageDevice>("selected:", "selected.iso");
+  auto image = std::make_unique<rex::filesystem::DiscImageDevice>(mount, "selected.iso");
   if (!image->InitializeMapped(std::move(mapping))) return {};
   return image;
 }

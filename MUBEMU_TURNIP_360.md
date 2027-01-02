@@ -10,6 +10,6 @@ Choose a driver in **Drivers**, then start a new game session. The selection app
 
 ## Building
 
-The APK includes the driver. Developers can rebuild the client with the [original driver ZIP](https://github.com/mubemu/Liberty-Native/releases/download/v1.1.0/MubEmu-Turnip-360.zip). Its SHA-256 digest is `7e9bc50b75dfe6f68b1cd6b9b8e5f93dc4e57a50668c06308fbfe4ef647abdb4`.
+The APK includes the driver. Developers can rebuild the client with the [original driver ZIP](https://github.com/mubemu/Liberty-Native/releases/download/v1.1.1/MubEmu-Turnip-360.zip). Its SHA-256 digest is `7e9bc50b75dfe6f68b1cd6b9b8e5f93dc4e57a50668c06308fbfe4ef647abdb4`.
 
-The [matching driver source](https://github.com/mubemu/Liberty-Native/releases/download/v1.1.0/MubEmu-Turnip-360-Source.zip) includes Mesa, the local patch, build and packaging tools, architecture notes and licenses. See the [component notices](notices/MubEmu-Turnip-360-LICENSES.txt) and [Vulkan loader provenance](source/os/android/native/PROVENANCE.md).
+The [matching driver source](https://github.com/mubemu/Liberty-Native/releases/download/v1.1.1/MubEmu-Turnip-360-Source.zip) includes Mesa, the local patch, build and packaging tools, architecture notes and licenses. See the [component notices](notices/MubEmu-Turnip-360-LICENSES.txt) and [Vulkan loader provenance](source/os/android/native/PROVENANCE.md).

@@ -75,7 +75,7 @@ def reuse(apk, out):
             info = archive.getinfo(name)
             check(0 < info.file_size <= 100 << 20, 'Unreasonable size for ' + name)
             data = archive.read(info)
-            check(kit.sha(data) == expected[name], 'Wrong 1.1.0 kit file ' + name)
+            check(kit.sha(data) == expected[name], 'Wrong 1.1.1 kit file ' + name)
             output = out / entry(name)
             output.parent.mkdir(parents=True, exist_ok=True)
             with output.open('xb') as dest:
@@ -84,7 +84,7 @@ def reuse(apk, out):
 
 
 def native(args, work):
-    check(args.ndk and args.llvm, 'Specify --ndk and --llvm for the source build')
+    check(args.ndk and args.llvm and args.dxc, 'Specify --ndk, --llvm and --dxc for the source build')
     ndk = args.ndk.resolve()
     check('Pkg.Revision = 29.0.14206865' in (ndk / 'source.properties').read_text(), 'Use Android NDK r29')
     check(args.deps.is_dir(), 'Use the named source ZIP or supply --deps pointing at its dependency-source folder')
@@ -108,17 +108,18 @@ def native(args, work):
     ]
     subprocess.run(cmake, check=True)
     subprocess.run([ninja, '-C', work / 'b', '-j', str(args.jobs), 'ln_translate',
-                    'liberty_install', 'ln_bridge', 'rexgpu-xenos'], check=True)
+                    'liberty_install', 'ln_bridge', 'rexgpu-gta4-native'], check=True)
     os.environ.pop('LIBERTY_LLVM_APK', None)
-    return kit.make(work, ndk, args.llvm, work / 'input')
+    return kit.make(work, ndk, args.llvm, work / 'input', args.dxc.resolve())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path, required=True, help='Fresh, short workspace outside this checkout')
-    parser.add_argument('--from-apk', type=Path, help='Read only the checked 1.1.0 kit from a local APK')
+    parser.add_argument('--from-apk', type=Path, help='Read only the checked 1.1.1 kit from a local APK')
     parser.add_argument('--deps', type=Path, default=ROOT / 'dependency-source')
     parser.add_argument('--llvm', type=Path, help='Local recomp-toolchain-v3.apk')
+    parser.add_argument('--dxc', type=Path, help='Android ARM64 libdxcompiler.so built with mobile/build_dxc.py')
     parser.add_argument('--ndk', type=Path, default=os.environ.get('ANDROID_NDK_ROOT'))
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()

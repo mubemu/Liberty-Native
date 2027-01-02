@@ -21,9 +21,9 @@ def require(ok, why):
     if not ok: raise ValueError(why)
 
 def put(archive,name,content,codec=zipfile.ZIP_DEFLATED):
-    info=zipfile.ZipInfo(name,(2026,12,30,0,0,0))
+    info=zipfile.ZipInfo(name,(2027,1,2,0,0,0))
     info.external_attr=0o100644<<16
-    archive.writestr(info,content,compress_type=codec,compresslevel=6 if codec else None)
+    archive.writestr(info,content,compress_type=codec,compresslevel=9 if codec else None)
 
 def build_native(opts, tmp):
     ndk=opts.ndk.resolve()
@@ -42,9 +42,10 @@ def build_native(opts, tmp):
     tc=ndk/'toolchains/llvm/prebuilt'/host
     libs=tmp/'install/lib/arm64-v8a'
     require({x.name for x in libs.glob('*.so')}==PROXY,'Unexpected native outputs')
-    for name in sorted(PROXY):
-        run(tc/'bin'/('llvm-strip'+EXE),'--strip-unneeded',libs/name)
     shutil.copyfile(tc/'sysroot/usr/lib/aarch64-linux-android/libc++_shared.so',libs/'libc++_shared.so')
+    # Strip only staged libraries. The NDK's debug symbols are not used on device.
+    for name in sorted(ALLOWED):
+        run(tc/'bin'/('llvm-strip'+EXE),'--strip-unneeded',libs/name)
     for name in ALLOWED:
         data=(libs/name).read_bytes()
         require(data[:6]==b'\x7fELF\x02\x01' and data[18:20]==b'\xb7\x00','Expected ARM64 '+name)
@@ -72,7 +73,7 @@ def build(opts,tmp):
         (tmp/sub).mkdir()
     run(aapt,'compile','--dir',APP/'res','-o',tmp/'res.zip')
     run(aapt,'link','-I',api,'--manifest',manifest,'--rename-manifest-package',PACKAGE,
-        '--java',tmp/'gen','--version-code','27','--version-name','1.1.0',
+        '--java',tmp/'gen','--version-code','28','--version-name','1.1.1',
         '--min-sdk-version','29','--target-sdk-version','35','-o',tmp/'resources.apk',tmp/'res.zip')
     libs=build_native(opts,tmp)
     entries=kit.load(opts.mobile)
@@ -93,13 +94,15 @@ def build(opts,tmp):
             put(out,'assets/'+name,(APP/'assets'/name).read_bytes().replace(b'\r\n',b'\n'))
         put(out,'assets/type/Barlow-SemiBold.ttf',(APP/'assets/type/Barlow-SemiBold.ttf').read_bytes())
         for path,data in sorted(entries.items()):
-            put(out,path,data,zipfile.ZIP_STORED if path.endswith('.zip') else zipfile.ZIP_DEFLATED)
+            # compiler.zip has stored entries and shares one outer dictionary.
+            # BuildKit reads it as a stream via AssetManager.
+            put(out,path,data)
         put(out,'assets/drivers/'+DRIVER,driver,zipfile.ZIP_STORED)
         for f in sorted((ROOT/'notices').iterdir()):
             if f.is_file() and f.suffix in ('','.md','.txt'):
                 put(out,'assets/licenses/'+f.name,f.read_bytes().replace(b'\r\n',b'\n'))
         for name in sorted(ALLOWED):
-            put(out,'lib/arm64-v8a/'+name,(libs/name).read_bytes(),zipfile.ZIP_STORED)
+            put(out,'lib/arm64-v8a/'+name,(libs/name).read_bytes())
     run(align,'-P','16','-f','4',tmp/'unsigned.apk',tmp/'aligned.apk')
     final=tmp/'aligned.apk'
     if opts.keystore:
@@ -118,7 +121,7 @@ def build(opts,tmp):
         require(not any(p.lower().endswith(('.dll','.xex','.xexp','.iso','.profraw','.jks','.p12','.bin','.apk')) for p in files),'Private input in client')
         require(z.read('assets/drivers/'+DRIVER)==driver,'Damaged driver')
         dex=z.read('classes.dex')
-        for marker in (b'MobileBuilder;',b'GameBuild;',b'Select ISO',b'ReleaseMenu;',b'LocalRuntime;',b'RuntimeStore;',b'FrameOptions;',b'8.3 ms',b'Trail guard',b'DriverBridge;'):
+        for marker in (b'MobileBuilder;',b'GameBuild;',b'Select ISO',b'ReleaseMenu;',b'LocalRuntime;',b'RuntimeStore;',b'FrameOptions;',b'8.3 ms',b'Trail guard',b'DriverBridge;',b'ShaderProgress;',b'LinkedIso;',b'Use ISO in place',b'BuildCache;',b'--gpu_plugin=gta4-native'):
             require(marker in dex,'Missing client feature '+repr(marker))
         for marker in (b'aes_key.bin',b'libertylab',b'--ez play',b'exportLabProfile',b'LN_PRIVATE_PGO_ROOT',b'DebugLog;',b'performance_test'):
             require(marker not in dex,'Private or obsolete component present')
@@ -132,7 +135,7 @@ def main():
     p.add_argument('--sdk',type=Path,default=os.environ.get('ANDROID_HOME'))
     p.add_argument('--ndk',type=Path,default=os.environ.get('ANDROID_NDK_ROOT'))
     p.add_argument('--driver',type=Path,required=True,help='Original MubEmu Turnip 360 ZIP')
-    p.add_argument('--mobile',required=True,type=Path,help='Liberty 1.1.0 ARM64 compiler kit directory')
+    p.add_argument('--mobile',required=True,type=Path,help='Liberty 1.1.1 ARM64 compiler kit directory')
     p.add_argument('--keystore',type=Path)
     p.add_argument('--alias')
     p.add_argument('--output',type=Path,required=True)

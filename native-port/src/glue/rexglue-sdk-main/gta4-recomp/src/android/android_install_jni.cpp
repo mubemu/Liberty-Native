@@ -94,11 +94,12 @@ JNIEXPORT jstring JNICALL Java_com_libertyrecomp_Installer_nativeInstallState(JN
 // install_root/game). Blocks; empty result on success, the error otherwise.
 JNIEXPORT jstring JNICALL Java_com_libertyrecomp_Installer_nativeInstall(
     JNIEnv* env, jclass, jstring game_value, jstring update_value, jstring tlad_value,
-    jstring tbogt_value, jstring root_value, jint selected_fd) {
+    jstring tbogt_value, jstring root_value, jint selected_fd, jstring linked_id, jobject build) {
   std::unique_lock lock(g_install_mutex, std::try_to_lock);
   if (!lock.owns_lock()) return ToJava(env, "An installation is already running.");
   gta4::install::Selection selection;
   selection.selected_disc_fd = selected_fd;
+  selection.linked_iso_id = FromJava(env, linked_id);
   selection.game_source = FromJava(env, game_value);
   selection.update_source = FromJava(env, update_value);
   const std::string tlad = FromJava(env, tlad_value);
@@ -112,8 +113,30 @@ JNIEXPORT jstring JNICALL Java_com_libertyrecomp_Installer_nativeInstall(
   g_progress.cancel_requested = false;
   g_running = true;
   __android_log_print(ANDROID_LOG_INFO, kTag, "Installing selected files");
+  if (build) {
+    // Callback runs on this JNI thread before the disc copy begins. The
+    // buffers are borrowed only until prepare() has written private inputs.
+    selection.on_pair = [env, build](std::span<const uint8_t> base, std::span<const uint8_t> patch) {
+      if (base.empty() || patch.empty() || base.size() > (64u << 20) || patch.size() > (64u << 20))
+        return false;
+      jclass type = env->GetObjectClass(build);
+      if (!type) return false;
+      jmethodID prepare = env->GetMethodID(type, "prepare", "(Ljava/nio/ByteBuffer;Ljava/nio/ByteBuffer;)V");
+      if (!prepare) return false;
+      auto first = env->NewDirectByteBuffer(const_cast<uint8_t*>(base.data()), base.size());
+      if (!first) return false;
+      auto second = env->NewDirectByteBuffer(const_cast<uint8_t*>(patch.data()), patch.size());
+      if (!second) return false;
+      env->CallVoidMethod(build, prepare, first, second);
+      env->DeleteLocalRef(first);
+      env->DeleteLocalRef(second);
+      env->DeleteLocalRef(type);
+      return !env->ExceptionCheck();
+    };
+  }
   const auto result = gta4::install::Install(selection, root, g_progress);
   g_running = false;
+  if (env->ExceptionCheck()) return nullptr;
   if (result.success) {
     __android_log_print(ANDROID_LOG_INFO, kTag, "install: done");
     return ToJava(env, "");

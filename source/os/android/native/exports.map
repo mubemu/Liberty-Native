@@ -2,6 +2,7 @@
   global:
     JNI_OnLoad;
     Java_com_libertyrecomp_DriverBridge_setPoolBudget;
+    Java_com_libertyrecomp_DriverBridge_shaderProgress;
     Java_com_libertyrecomp_DriverBridge_acceptedPairs;
     Java_com_libertyrecomp_DriverBridge_originalFrames;
     Java_com_libertyrecomp_DriverBridge_frameStatus;

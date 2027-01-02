@@ -38,6 +38,7 @@
 #include <rex/graphics/gta4_native/shadow_distance_util.h>
 #include <rex/graphics/gta4_native/surface_view.h>
 #include <rex/graphics/gta4_native/title_commands.h>
+#include <rex/graphics/gta4_native/disc_shader_abi.h>
 #include <rex/graphics/gta4_native/temporal_commands.h>
 #include "../../src/graphics/gta4_metal/temporal/projection.h"
 #include "../../src/graphics/gta4_metal/temporal/history.h"
@@ -2612,9 +2613,7 @@ rex::system::IGraphicsSystem* GetNativeGraphicsSystem() {
 }
 
 bool IsNativeMode() {
-  // Only the Xenos plugin is supplied for on-device builds. Keep the original
-  // draw calls and let the compiler remove the unreachable override paths.
-  return false;
+  return GetNativeGraphicsSystem() != nullptr;
 }
 
 bool ShouldLogNativeHookCall(uint64_t call_count);
@@ -3813,8 +3812,15 @@ void RegisterNativeShader(PPCContext& ctx, uint8_t* base, GuestFunction implemen
   const uint32_t physical_size = shader_container ? LoadU32(base, shader_container + 8) : 0;
   const bool size_valid = virtual_size <= UINT32_MAX - physical_size;
   const uint32_t total_size = size_valid ? virtual_size + physical_size : 0;
-  const uint64_t hash =
-      total_size ? XXH3_64bits(GuestPointer(base, shader_container), total_size) : 0;
+  const bool in_bounds = total_size >= 36 && total_size <= kMaxDiscShaderBytes &&
+                         uint64_t(shader_container) + total_size <= (uint64_t(1) << 32);
+  const uint8_t* data = in_bounds ? GuestPointer(base, shader_container) : nullptr;
+  const uint64_t hash = data ? XXH3_64bits(data, total_size) : 0;
+  if (native_mode && hash) {
+    if (auto* gpu = GetNativeGraphicsSystem()) {
+      gpu->SubmitTitleCommand(kTitleId, kDiscShaderAbi, data, total_size);
+    }
+  }
 
   implementation(ctx, base);
 

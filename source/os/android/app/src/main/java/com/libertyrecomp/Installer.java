@@ -38,7 +38,7 @@ final class Installer {
     private static String sLoadError;
 
     /** The running or last installation of this process. */
-    private static volatile boolean sRunning, sCancel, sInstalled;
+    private static volatile boolean sRunning, sCancel, sInstalled, sCopying;
     private static volatile String sResult;
 
     private Installer() {}
@@ -47,7 +47,7 @@ final class Installer {
     static native String nativeInspect(String path, int selectedFd);
     static native String nativeInstallState(String gameRoot);
     static native String nativeInstall(String game, String update, String tlad, String tbogt,
-                                       String installRoot, int selectedFd);
+                                       String installRoot, int selectedFd, String linkedId, GameBuild.Job build);
     static native long[] nativeProgress();
     static native void nativeCancel();
 
@@ -96,12 +96,13 @@ final class Installer {
     // -------------------------------------------------------------- the job
 
     static synchronized boolean start(Context app, String game, String update, String tlad, String tbogt,
-                                      File dataRoot) {
+                                      File dataRoot, boolean useIso) {
         if (sRunning) return false;
         if(!load(app)) return false;
         GameBuild.status=null;
         sInstalled=false;
         sCancel=false;
+        sCopying=game!=null||update!=null||tlad!=null||tbogt!=null;
         sRunning = true;
         sResult = null;
         File root = installRoot(dataRoot);
@@ -109,7 +110,8 @@ final class Installer {
         root.mkdirs();
         Thread job = new Thread(() -> {
             String error;
-            try {
+            try (GameBuild.Job build=new GameBuild.Job(app,dataRoot,()->sCancel);
+                 LinkedIso link=new LinkedIso(app,dataRoot)) {
                 boolean direct = game != null && game.startsWith("content://");
                 String staged = direct ? null : game;
                 // The staged path guard is still required for every local copy.
@@ -118,13 +120,14 @@ final class Installer {
                 if(sCancel)throw new InterruptedIOException();
                 boolean resume=game==null&&update==null&&tlad==null&&tbogt==null;
                 if (error == null && !resume) {
+                    String linkedId=useIso?link.retain(game):"";
                     try (ParcelFileDescriptor fd = direct
                             ? app.getContentResolver().openFileDescriptor(Uri.parse(game), "r") : null) {
                         if (direct && (fd == null || !nativeCanMap(fd.getFd()))) {
                             error = "The disc image is no longer readable. Select the ISO again.";
                         } else {
                             error = nativeInstall(nz(staged), nz(update), nz(tlad), nz(tbogt),
-                                    root.getAbsolutePath(), direct ? fd.getFd() : -1);
+                                    root.getAbsolutePath(), direct ? fd.getFd() : -1, linkedId, game!=null?build:null);
                         }
                     } catch (SecurityException | IOException unavailable) {
                         error = "Access to the ISO changed. Select the file again.";
@@ -134,16 +137,19 @@ final class Installer {
                 if(error==null||error.isEmpty()){
                     if(!resume){
                         sInstalled=true;
+                        if(game!=null)link.published();
+                        sCopying=false;
                         SafSourceCopy.discardCopies(dataRoot,new String[]{staged,update,tlad,tbogt});
                     }
-                    if(resume||game!=null)GameBuild.run(app,dataRoot,()->sCancel);
+                    if(resume||game!=null)build.complete();
                 }
             } catch (InterruptedIOException paused) {
                 error="Build paused. Resume when you're ready.";
             } catch (Throwable e) {
                 error=e.getMessage()==null?"Setup stopped. Try again.":e.getMessage();
             }
-            if(sCancel && !sInstalled && GameBuild.status==null)error="Installation cancelled.";
+            if(sCancel && !sInstalled && sCopying)error="Installation cancelled.";
+            sCopying=false;
             sResult = error == null ? "" : error;
             sRunning = false;
         }, "GameInstall");
@@ -167,13 +173,14 @@ final class Installer {
         return sLoaded ? nativeProgress() : new long[] {0, 0};
     }
 
+    static boolean copying(){return sCopying;}
     static boolean installed(){return sInstalled;}
     static boolean stopping(){return sCancel;}
     static void cancel() {
         GameBuild.Update current=GameBuild.status;
         if(current!=null&&current.finishing)return;
         sCancel=true;
-        if (sLoaded && current==null) nativeCancel();
+        if (sLoaded && sCopying) nativeCancel();
     }
 
     private static String nz(String value) {

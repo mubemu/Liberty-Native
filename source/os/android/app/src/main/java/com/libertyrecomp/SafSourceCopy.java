@@ -85,7 +85,7 @@ final class SafSourceCopy {
         if (size <= 0 || size > (role == 0 ? MAX_DISC_BYTES : role == 1 ? TitleUpdate.LIMIT : MAX_COMPANION_BYTES))
             throw new IOException(size == 0 ? "This file is empty." : "The selected file exceeds the supported size.");
         if (role == 0) {
-            // Keep the read grant scoped to this task. Never resolve the URI into a shared-storage path.
+            // Only a later explicit in-place install retains this read grant. Never resolve a document URI to a path.
             try (ParcelFileDescriptor fd = service.openFileDescriptor(selected, "r", signal)) {
                 if (fd != null && fd.getStatSize() == size && Installer.nativeCanMap(fd.getFd())) {
                     check(signal, stopped);

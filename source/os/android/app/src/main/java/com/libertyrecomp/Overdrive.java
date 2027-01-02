@@ -101,6 +101,9 @@ final class Overdrive {
             }catch(Exception e){Log.w("Overdrive","Pipeline recipe path unavailable",e);}
         }
         env("PARALLEL",parallel);
+        // Retain recently visited textures a little longer on high-memory
+        // devices. The native budget and allocation recovery always take priority.
+        env("RETAIN",adaptive && free>=2560);
         env("AHEAD",!safe);
         env("BYPASS",safe);
         env("NO_WARM",safe);

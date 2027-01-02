@@ -59,9 +59,11 @@ public class LibertyActivity extends SDLActivity {
     private int mSurfaceHeight;
     private String mDriverMode = DriverBridge.SYSTEM;
     private DriverStartup driverStartup;
+    private ShaderProgress shaderProgress;
     private ThorDisplay thorDisplay;
     private ThorQuickMenu quickMenu;
     private Overdrive od;
+    private android.os.ParcelFileDescriptor linkedDisc;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +72,7 @@ public class LibertyActivity extends SDLActivity {
         prepareEnvironment();
         super.onCreate(savedInstanceState);
         if (!SDLActivity.mBrokenLibraries) {
+            if (LocalRuntime.onDevice()) shaderProgress = new ShaderProgress(this);
             quickMenu=new ThorQuickMenu(this,od);
             if (!od.safe) frames.attach();
         }
@@ -234,10 +237,12 @@ public class LibertyActivity extends SDLActivity {
     }
 
     @Override protected void onDestroy() {
+        if(shaderProgress!=null) shaderProgress.stop();
         if(driverStartup!=null) driverStartup.stop();
         if(quickMenu!=null) { quickMenu.close(); quickMenu=null; }
         if(thorDisplay!=null)thorDisplay.shutdown();
         super.onDestroy();
+        if(linkedDisc!=null)try{linkedDisc.close();}catch(IOException ignored){}
     }
 
     @Override protected void onStop() {
@@ -251,6 +256,7 @@ public class LibertyActivity extends SDLActivity {
         File dataRoot = selected == null ? internal : new File(selected);
         File resources;
         try {
+            linkedDisc = LinkedIso.open(this,GameBuild.game(dataRoot));
             resources = LocalRuntime.prepare(this,dataRoot);
         } catch (IOException e) {
             // SDLActivity catches the missing-module error in loadLibraries.
@@ -265,6 +271,7 @@ public class LibertyActivity extends SDLActivity {
         // on internal storage so its cache does not compete with world streaming.
         setenv("MESA_SHADER_CACHE_DIR", getCacheDir().getAbsolutePath());
         applyEnvironmentFile(new File(dataRoot, "env.txt"));
+        setenv("LN_SELECTED_ISO_FD",linkedDisc==null?"":Integer.toString(linkedDisc.getFd()));
         File argsFile = new File(dataRoot, "args.txt");
         if (!argsFile.isFile()) {
             // First launch: start from the game defaults bundled in

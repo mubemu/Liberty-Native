@@ -166,7 +166,7 @@ def toolchain(path: Path):
     return llvm, data
 
 
-def archive(entries: dict[str, bytes]) -> bytes:
+def archive(entries: dict[str, bytes], *, store=False) -> bytes:
     output = io.BytesIO()
     seen = set()
     with zipfile.ZipFile(output, "w", allowZip64=False) as z:
@@ -179,7 +179,10 @@ def archive(entries: dict[str, bytes]) -> bytes:
             item = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             item.create_system = 3
             item.external_attr = 0o100644 << 16
-            z.writestr(item, content, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+            if store:
+                z.writestr(item, content, compress_type=zipfile.ZIP_STORED)
+            else:
+                z.writestr(item, content, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
     return output.getvalue()
 
 
@@ -259,7 +262,9 @@ def build(ndk: Path) -> dict[str, bytes]:
         ("spdlog", SDK / "thirdparty/spdlog/LICENSE"),
     ):
         notices.extend((label, file.read_text(encoding="utf-8-sig")))
-    payload = archive(entries)
+    # Deflate the entire kit once at the APK boundary. Related headers then
+    # share a compression dictionary instead of resetting it 3,500 times.
+    payload = archive(entries, store=True)
     info = {
         "schema": 1, "clang": "19.1.7", "abi": "arm64-v8a", "api": 29,
         "compiler_sha256": LLVM_SHA, "zip_sha256": sha(payload),

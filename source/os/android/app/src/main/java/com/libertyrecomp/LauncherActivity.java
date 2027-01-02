@@ -73,6 +73,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
     private CrashReports.Report mCrash;
     private int stick,customStart,storageStart,progress=-1;
     private boolean checked,shortcutPending,hasFrames,checking,installing;
+    private boolean useIso,canLink,linked;
     private String issue="",operation="",description="";
     private String dialog,detail,yes;
     private int decision;
@@ -100,6 +101,8 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         lsfg=new LsfgStore(getNoBackupFilesDir().toPath());
         frames=FrameOptions.read(getFilesDir().toPath());
         if(saved!=null&&mDataRoot.getAbsolutePath().equals(saved.getString("volume"))){
+            useIso=saved.getBoolean("useIso");
+            canLink=saved.getBoolean("canLink");
             String[] picks=saved.getStringArray("sources");
             if(picks!=null&&picks.length==sources.length)System.arraycopy(picks,0,sources,0,picks.length);
             try{page=Page.valueOf(saved.getString("page","HOME"));}catch(IllegalArgumentException ignored){}
@@ -117,6 +120,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         if("com.mubemu.libertynative.PLAY".equals(intent.getAction()))shortcutPending=true;
     }
     @Override protected void onSaveInstanceState(Bundle out){
+        out.putBoolean("useIso",useIso);out.putBoolean("canLink",canLink);
         out.putString("volume",mDataRoot.getAbsolutePath());out.putStringArray("sources",sources);
         out.putString("page",page.name());out.putInt("row",positions[page.ordinal()]);
         super.onSaveInstanceState(out);
@@ -148,17 +152,20 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         worker.execute(()->{
             boolean valid=false;
             try{lsfg.verify();valid=true;}catch(IOException|RuntimeException ignored){}
-            State result=State.MISSING;String error="";
+            State result=State.MISSING;String error="";boolean readsIso=false;
             try{
-                if(ThorStorage.mounted(this).contains(root))result=GameBuild.inspect(this,root);
+                if(ThorStorage.mounted(this).contains(root)){
+                    result=GameBuild.inspect(this,root);
+                    if(result!=State.MISSING)readsIso=!LinkedIso.identifier(GameBuild.game(root)).isEmpty();
+                }
                 else error="Reconnect the selected storage or choose a new location.";
             }catch(Exception e){error=problem(e);}
-            final State next=result;final String reason=error;final boolean available=valid;
+            final boolean fromDisc=readsIso;final State next=result;final String reason=error;final boolean available=valid;
             main.post(()->{
                 if(!alive())return;
                 checking=false;
                 if(!root.equals(mDataRoot)||installing){refresh();return;}
-                checked=true;state=next;issue=reason;hasFrames=available;
+                checked=true;linked=fromDisc;state=next;issue=reason;hasFrames=available;
                 redraw();
                 if(shortcutPending&&!busy()){
                     shortcutPending=false;
@@ -284,7 +291,8 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         for(int n=0;n<2;n++)source(n,present,volume);
         boolean readyToInstall=required||present&&!base;
         String action=base||!present?"Install and build":episodes?"Install episodes":canCompile()?buildLabel():"Play game";
-        row(action,base||!present?"Install from the selected disc and update. Keep the app open while the game builds.":
+        row(action,base&&useIso?"Read game data directly from this ISO. Keep the file in place and the drive connected.":
+            base||!present?"Copy the disc and install the update. Keep the app open while the game builds.":
             episodes?"Add the selected episodes without changing the base game.":canCompile()?
             "Compile the installed files. You can pause and resume this step.":"Start the game.",
             ()->{
@@ -297,6 +305,10 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 else if(canCompile())start(true);
                 else play();
             }).disabled(!volume||!checked||(!issue.isEmpty()&&!required)||!readyToInstall);
+        if(canLink&&sources[0]!=null)row("Install mode",useIso?"Use ISO in place":"Copy files",
+                useIso?"Faster setup. The ISO must stay in place whenever you play. Select to copy files instead.":
+                       "Copy all game files. Select to skip the large copy and play from the ISO.",
+                ()->{useIso=!useIso;redraw();});
         for(int n=2;n<4;n++)source(n,false,volume);
         row("Install location",volume?volumeName():"Unavailable","Store game data internally or on a mounted SD card. Saves and the compiler stay internal.",()->open(Page.STORAGE));
         if(base||episodes)row("Clear selection","Remove the temporary copies and keep your original files.",()->{
@@ -311,10 +323,12 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         boolean replacing=sources[0]!=null||sources[1]!=null;
         boolean installed=present&&!replacing;
         String status=selected?"Selected":installed?"Installed":n<2?"Required":"Optional";
-        row(sourceNames[n],status,sourceTips[n],()->pick(REQUEST_SOURCE+n)).checked(selected||installed).disabled(!volume);
+        if(n==0&&installed&&linked)status="Linked ISO";
+        row(sourceNames[n],status,n==0&&installed&&linked?"Keep the original ISO accessible to play. Select to replace it.":sourceTips[n],()->pick(REQUEST_SOURCE+n)).checked(selected||installed).disabled(!volume);
     }
     private void clearPicks(){
         File root=mDataRoot;String[] old=sources.clone();Arrays.fill(sources,null);
+        canLink=useIso=false;
         worker.execute(()->SafSourceCopy.discardCopies(root,old));
     }
     private void storage(){
@@ -340,7 +354,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         heading("Setup help","Xbox 360   /   USA","Select a step for details");
         row("1. Select ISO","Use your original USA retail 1.00 disc image. The Xbox 360 media ID is 6AC07221.",()->open(Page.FILES));
         row("2. Select Title Update 8","Choose the matching package, ZIP or default.xexp. Other updates cannot be used.",()->open(Page.FILES));
-        row("3. Install and build","Allow space for the game plus 1.5 GB internally. A file provider that cannot read directly may require a second copy of the ISO.",()->open(Page.FILES));
+        row("3. Install and build","Keep 1.5 GB free internally. Copy files needs space for the game. Use ISO in place skips the copy when available.",()->open(Page.FILES));
         row("4. Play game","Keep the app open until setup completes. The next launch uses the saved build.",()->open(Page.HOME));
     }
     private void graphics(){
@@ -483,7 +497,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         });
     }
     private void about(){
-        heading("Liberty Native","Version 1.1.0","mubemu    /    Android ARM64");
+        heading("Liberty Native","Version 1.1.1","mubemu    /    Android ARM64");
         row("Setup help","Check disc compatibility, the title update and free space requirements.",()->open(Page.HELP));
         row("Project on GitHub","Open the source, build instructions and releases.",()->{
             try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/mubemu/Liberty-Native")));}
@@ -497,7 +511,9 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         }
     }
     private void waiting(){
-        GameBuild.Update update=installing?GameBuild.status:null;
+        boolean copying=installing&&Installer.copying();
+        GameBuild.Update build=installing?GameBuild.status:null;
+        GameBuild.Update update=copying?null:build;
         model.id="working";model.waiting=true;
         model.title=installing?update==null?"Installing":"Building game":operation;
         model.caption=installing?"On this device":"Liberty Native";
@@ -506,6 +522,9 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         if(installing){
             boolean stopping=Installer.stopping();
             model.summary=stopping?"Stopping safely…":update==null?"Copying your game files":"Completed work is saved on pause";
+            if(copying&&build!=null&&!stopping){
+                model.summary=build.label+(build.total>0?"    "+build.done+" / "+build.total:"");
+            }
             if(update!=null){
                 model.intro=update.label;
                 if(update.total>0)model.intro+="    "+update.done+" / "+update.total;
@@ -523,7 +542,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         if(busy()||!volumeReady())return;
         if(gameProcessRunning()){info("Game open","Close the game before modifying the installation.");return;}
         if(!Installer.start(getApplicationContext(),resume?null:sources[0],resume?null:sources[1],
-                resume?null:sources[2],resume?null:sources[3],mDataRoot)){
+                resume?null:sources[2],resume?null:sources[3],mDataRoot,!resume&&canLink&&useIso&&sources[0]!=null)){
             info("Setup","The installer is unavailable. Close Liberty Native and open it again.");return;
         }
         monitor();
@@ -542,7 +561,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
             redraw();main.postDelayed(poll,300);return;
         }
         String result=Installer.takeResult();
-        if(Installer.installed())Arrays.fill(sources,null);
+        if(Installer.installed()){Arrays.fill(sources,null);canLink=useIso=false;}
         // A completed install may have replaced an older game or only added an episode.
         // Re-read the verified state from storage before offering Play.
         state=State.MISSING;
@@ -566,6 +585,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         boolean folder=request==DLL_FOLDER;
         Intent intent=new Intent(folder?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(request==REQUEST_SOURCE)intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         if(!folder)intent.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
         try{startActivityForResult(intent,request);}
         catch(RuntimeException ex){info("File picker","Android could not open a file picker. Enable the system Files app and try again.");}
@@ -575,11 +595,12 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         if(code!=RESULT_OK||busy())return;
         Uri file=singleSource(data);
         if(file==null||!"content".equals(file.getScheme())){info("Choose a file","Select one document using the Android file picker.");return;}
-        if(request>=REQUEST_SOURCE&&request<REQUEST_SOURCE+4)stage(request-REQUEST_SOURCE,file);
+        if(request>=REQUEST_SOURCE&&request<REQUEST_SOURCE+4)stage(request-REQUEST_SOURCE,file,
+                (data.getFlags()&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0);
         else if(request==DLL||request==DLL_FOLDER)importFrames(file,request==DLL_FOLDER);
         else if(request==REQUEST_DRIVER_ZIP)runImport("Importing driver",()->importDriver(file));
     }
-    private void stage(int index,Uri file){
+    private void stage(int index,Uri file,boolean persistent){
         if(!volumeReady())return;
         File root=mDataRoot;
         CancellationSignal stop=new CancellationSignal();cancellation=stop;
@@ -603,6 +624,10 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 main.post(()->{
                     if(!alive())return;
                     end();
+                    if(index==0){
+                        canLink=valid&&persistent&&pick.source.startsWith("content://");
+                        useIso=false;
+                    }
                     if(!valid){
                         sources[index]=null;
                         String why=pick.inspection==null?"":pick.inspection.summary;

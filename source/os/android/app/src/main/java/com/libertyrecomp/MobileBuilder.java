@@ -72,7 +72,9 @@ final class MobileBuilder {
     private String fingerprint;
     private final AtomicBoolean abort=new AtomicBoolean();
     private final Map<String,Long> times=new LinkedHashMap<>();
-    private int running,ceiling=5;
+    // Keep a CPU available for UI, filesystem and thermal management.
+    private static final int MAX_JOBS=7;
+    private int running,ceiling=MAX_JOBS;
     MobileBuilder(Path work,Path bin,String recipe,BuildKit.Assets assets,Report report,Command run){
         this.work=work;this.bin=bin;this.assets=assets;this.progress=report;
         this.recipe=recipe;this.command=run;
@@ -107,13 +109,17 @@ final class MobileBuilder {
     }
     private static Path objectPath(Path dir,File f){return dir.resolve(f.getName()+".o");}
     private static Path markPath(Path dir,File f){return dir.resolve(f.getName()+".ok");}
-    private String stamp(File f,Path target)throws IOException{
-        return fingerprint+"\n"+f.getName()+"\n"+BuildReceipt.hash(f.toPath())+"\n"+BuildReceipt.hash(target)+"\n";
+    private static String stamp(String fingerprint,String name,String source,Path target)throws IOException{
+        return fingerprint+"\n"+name+"\n"+source+"\n"+BuildReceipt.hash(target)+"\n";
+    }
+    static boolean matches(Path dir,String name,String source,String fingerprint)throws IOException{
+        Path receipt=dir.resolve(name+".ok"),target=dir.resolve(name+".o");
+        return regular(receipt)&&Files.size(receipt)<=512&&object(target)&&
+                stamp(fingerprint,name,source,target).equals(read(receipt,512));
     }
     private boolean reuse(Path dir,File f)throws IOException{
-        Path receipt=markPath(dir,f),target=objectPath(dir,f);
-        if(!regular(receipt)||Files.size(receipt)>512||!object(target))return false;
-        return stamp(f,target).equals(new String(Files.readAllBytes(receipt),StandardCharsets.US_ASCII));
+        if(!regular(markPath(dir,f)))return false;
+        return matches(dir,f.getName(),BuildReceipt.hash(f.toPath()),fingerprint);
     }
     private synchronized void enter()throws IOException{
         for(;;){
@@ -142,7 +148,7 @@ final class MobileBuilder {
                 command.run(args,work.toFile(),source.getName(),300,this::stopped);
                 check(object(tmp),"The compiler returned an incomplete object. Resume to retry.");
                 Files.move(tmp,target,ATOMIC_MOVE,REPLACE_EXISTING);
-                AtomicRecord.write(ok,stamp(source,target).getBytes(StandardCharsets.US_ASCII));
+                AtomicRecord.write(ok,stamp(fingerprint,source.getName(),BuildReceipt.hash(source.toPath()),target).getBytes(StandardCharsets.US_ASCII));
                 return;
             }catch(CommandFailure err){
                 if(attempt!=0||!(err.status==137||err.status==9||err.status==139)||!reduce())throw err;
@@ -175,7 +181,7 @@ final class MobileBuilder {
         mark("headerMs",start);
         Collections.addAll(base,"-include-pch",header.toString());
         start=System.nanoTime();
-        int max=Math.max(1,Math.min(5,Runtime.getRuntime().availableProcessors()));
+        int max=Math.max(1,Math.min(MAX_JOBS,Runtime.getRuntime().availableProcessors()-1));
         ExecutorService pool=Executors.newFixedThreadPool(max);
         CompletionService<File> completed=new ExecutorCompletionService<>(pool);
         boolean success=false;
@@ -213,26 +219,35 @@ final class MobileBuilder {
         File root=work.toFile(),resources=kit.toFile();
         Path dir=work.resolve("generated"),objects=folder(work,"objects");
         String identity=recipe+"-"+BuildReceipt.inputId(work.resolve("input"));
-        List<File> inputs=MobileGenerator.restore(work,identity,this::stopped);
-        if(inputs==null){
-            tick("Translating game code",0,0);
-            BuildKit.discard(work,"generated");
-            Files.deleteIfExists(work.resolve("translation"));
-            MobileGenerator.configure(work,kit.resolve("generator"));
-            command.run(Collections.singletonList(bin.resolve("libln_translate.so").toString()),
-                    root,"translate",1800,this::stopped);
-            tick("Checking the translation",0,0);
-            inputs=MobileGenerator.prepare(work,kit.resolve("generator"),identity,this::stopped);
-        }else times.put("reusedTranslation",1L);
-        mark("translationMs",start);
-        // Bind every reusable object to this precise translation and common header.
-        fingerprint=BuildReceipt.hash(work.resolve("translation"));
-        count=inputs.size();
-        compile(kit,dir,objects,inputs);
+        tick("Checking saved objects",0,0);
+        List<File> files=BuildCache.verifiedObjects(objects,identity,this::stopped);
+        if(files==null){
+            List<File> inputs=MobileGenerator.restore(work,identity,this::stopped);
+            if(inputs==null){
+                tick("Translating game code",0,0);
+                BuildKit.discard(work,"generated");
+                Files.deleteIfExists(work.resolve("translation"));
+                MobileGenerator.configure(work,kit.resolve("generator"));
+                command.run(Collections.singletonList(bin.resolve("libln_translate.so").toString()),
+                        root,"translate",1800,this::stopped);
+                tick("Checking the translation",0,0);
+                inputs=MobileGenerator.prepare(work,kit.resolve("generator"),identity,this::stopped);
+            }else times.put("reusedTranslation",1L);
+            mark("translationMs",start);
+            // Bind every reusable object to this precise translation and common header.
+            fingerprint=BuildReceipt.hash(work.resolve("translation"));
+            count=inputs.size();
+            compile(kit,dir,objects,inputs);
+            files=new ArrayList<>();
+            for(File f:inputs)files.add(objectPath(objects,f).toFile());
+        }else{
+            count=files.size();
+            times.put("reusedTranslation",1L);
+            times.put("reused",(long)count);
+            mark("cacheMs",start);
+        }
         tick("Linking the game",count,count);
         start=System.nanoTime();
-        List<File> files=new ArrayList<>();
-        for(File f:inputs)files.add(objectPath(objects,f).toFile());
         File output=work.resolve("libmain.so").toFile();
         Files.deleteIfExists(output.toPath());
         List<String> link=MobileLink.arguments(resources,root,bin.toFile(),files,output);

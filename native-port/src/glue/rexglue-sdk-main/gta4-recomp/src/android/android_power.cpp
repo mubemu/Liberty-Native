@@ -9,12 +9,9 @@
 // of the process, re-ranked every two seconds like the thread pinning, and
 // once per frame period it reports the largest CPU time any of them used.
 //
-// Thermal headroom (0 = cool, 1 = the device starts throttling) is read every
-// two seconds and logged. With android_thermal_guard the draw distance is
-// lowered before the device throttles and restored once it has cooled down,
-// trading distant detail for steady clocks instead of a throttled frame rate.
-// Devices without a thermal HAL report no headroom (the Retroid Pocket 5, for
-// one); the guard then follows the GPU temperature instead.
+// The optional draw-distance guard checks thermal headroom every two
+// seconds. If Android cannot report it, the guard uses GPU temperature.
+// It restores the original draw distance once the device cools down.
 //
 // Both APIs are looked up at run time (performance hints need Android 13,
 // thermal headroom Android 11) and need the device's power and thermal HALs;
@@ -153,8 +150,6 @@ void PowerLoop() {
   AThermalManager* thermal =
       api.thermal_acquire && api.thermal_headroom ? api.thermal_acquire() : nullptr;
   APerformanceHintManager* manager = hints ? api.get_manager() : nullptr;
-  __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp", "power: performance hints %s, thermal headroom %s",
-                      manager ? "available" : "unavailable", thermal ? "available" : "unavailable");
 
   using Clock = std::chrono::steady_clock;
   auto period = std::chrono::nanoseconds(33333333);
@@ -166,12 +161,9 @@ void PowerLoop() {
   int64_t target_ns = 0;
   auto next_rank = Clock::now();
   auto next_tick = Clock::now() + period;
-  auto next_log = Clock::now() + std::chrono::seconds(10);
   float headroom = __builtin_nanf("");
   float gpu_temperature = __builtin_nanf("");
   double guard_saved_scale = 0.0;  // the draw distance the guard lowered; 0 = not lowered
-  double reported_sum_ms = 0.0;
-  uint32_t reported = 0;
 
   for (;;) {
     std::this_thread::sleep_until(next_tick);
@@ -185,8 +177,6 @@ void PowerLoop() {
       period = next_period;
       next_tick = now;
       std::fill(thread_times.begin(), thread_times.end(), -1);
-      reported_sum_ms = 0.0;
-      reported = 0;
     }
     next_tick += period;
 
@@ -198,7 +188,7 @@ void PowerLoop() {
 
     if (now >= next_rank) {
       next_rank = now + kRankInterval;
-      const std::vector<pid_t> busiest = BusiestThreads(rank_times, 4);
+      const auto busiest = enabled ? BusiestThreads(rank_times, 4) : std::vector<pid_t>{};
       if (enabled && (!session || busiest != threads)) {
         if (session) api.close_session(session);
         session = nullptr;
@@ -210,74 +200,65 @@ void PowerLoop() {
           session = api.create_session(manager, ids.data(), ids.size(), target_ns);
         }
       }
-      headroom = thermal ? api.thermal_headroom(thermal, 10) : __builtin_nanf("");  // 10 s ahead
-      gpu_temperature = GpuTemperature();
-      bool hot = false, cool = false;
-      if (headroom == headroom) {
-        hot = headroom >= 0.95f;
-        cool = headroom <= 0.75f;
-      } else if (gpu_temperature == gpu_temperature) {
-        hot = gpu_temperature >= REXCVAR_GET(android_thermal_guard_hot_c);
-        cool = gpu_temperature <= REXCVAR_GET(android_thermal_guard_cool_c);
-      }
-      {
-        if (REXCVAR_GET(android_thermal_guard) && (hot || cool || guard_saved_scale)) {
-          if (!guard_saved_scale && hot) {
-            guard_saved_scale = REXCVAR_GET(gta4_draw_distance_scale);
-            const double lowered = gta4::android_graphics::ThermalScale(guard_saved_scale);
-            rex::cvar::SetFlagByName("gta4_draw_distance_scale", std::to_string(lowered));
-            __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
-                                "thermal-guard: headroom %.2f gpu %.1fC, draw distance %.2f -> %.2f",
-                                headroom, gpu_temperature, guard_saved_scale, lowered);
-          } else if (guard_saved_scale && cool) {
+      // Avoid temperature file I/O when the optional draw-distance guard is off.
+      if (REXCVAR_GET(android_thermal_guard) || guard_saved_scale) {
+        headroom = thermal ? api.thermal_headroom(thermal, 10) : __builtin_nanf("");  // 10 s ahead
+        gpu_temperature = GpuTemperature();
+        bool hot = false, cool = false;
+        if (headroom == headroom) {
+          hot = headroom >= 0.95f;
+          cool = headroom <= 0.75f;
+        } else if (gpu_temperature == gpu_temperature) {
+          hot = gpu_temperature >= REXCVAR_GET(android_thermal_guard_hot_c);
+          cool = gpu_temperature <= REXCVAR_GET(android_thermal_guard_cool_c);
+        }
+        {
+          if (REXCVAR_GET(android_thermal_guard) && (hot || cool || guard_saved_scale)) {
+            if (!guard_saved_scale && hot) {
+              guard_saved_scale = REXCVAR_GET(gta4_draw_distance_scale);
+              const double lowered = gta4::android_graphics::ThermalScale(guard_saved_scale);
+              rex::cvar::SetFlagByName("gta4_draw_distance_scale", std::to_string(lowered));
+              __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
+                                  "thermal-guard: headroom %.2f gpu %.1fC, draw distance %.2f -> %.2f",
+                                  headroom, gpu_temperature, guard_saved_scale, lowered);
+            } else if (guard_saved_scale && cool) {
+              rex::cvar::SetFlagByName("gta4_draw_distance_scale", std::to_string(guard_saved_scale));
+              __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
+                                  "thermal-guard: headroom %.2f gpu %.1fC, draw distance restored to %.2f",
+                                  headroom, gpu_temperature, guard_saved_scale);
+              guard_saved_scale = 0.0;
+            }
+          } else if (guard_saved_scale && !REXCVAR_GET(android_thermal_guard)) {
             rex::cvar::SetFlagByName("gta4_draw_distance_scale", std::to_string(guard_saved_scale));
-            __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
-                                "thermal-guard: headroom %.2f gpu %.1fC, draw distance restored to %.2f",
-                                headroom, gpu_temperature, guard_saved_scale);
             guard_saved_scale = 0.0;
           }
-        } else if (guard_saved_scale && !REXCVAR_GET(android_thermal_guard)) {
-          rex::cvar::SetFlagByName("gta4_draw_distance_scale", std::to_string(guard_saved_scale));
-          guard_saved_scale = 0.0;
         }
       }
     }
 
-    if (session) {
-      if (budget.target_ns != target_ns) {
-        if (api.update_target(session, budget.target_ns) != 0) {
-          api.close_session(session);
-          session = nullptr;
-          continue;  // retry at the next rank interval
-        }
-        target_ns = budget.target_ns;
-      }
-      // The frame's critical path is the busiest of the session's threads.
-      int64_t work = 0;
-      for (size_t i = 0; i < threads.size(); ++i) {
-        const int64_t time = ThreadCpuNanoseconds(threads[i]);
-        if (time >= 0 && thread_times[i] >= 0) work = std::max(work, time - thread_times[i]);
-        thread_times[i] = time;
-      }
-      if (work > 0) {
-        api.report_actual(session, work);
-        reported_sum_ms += double(work) / 1e6;
-        ++reported;
-      }
+    // Without a session, the next useful action is a new thread ranking.
+    // A late wake resets the sampling window above before hints resume.
+    if (!session) {
+      next_tick = next_rank;
+      continue;
     }
-
-    if (now >= next_log) {
-      next_log = now + std::chrono::seconds(10);
-      std::string ids;
-      for (pid_t tid : threads) ids += (ids.empty() ? "" : ",") + std::to_string(tid);
-      __android_log_print(ANDROID_LOG_WARN, "LibertyRecomp",
-                          "power: headroom=%.2f gpu=%.1fC hint=%s work=%.1fms/target %.1fms "
-                          "threads=%s%s",
-                          headroom, gpu_temperature, session ? "on" : "off",
-                          reported ? reported_sum_ms / reported : 0.0, double(target_ns) / 1e6,
-                          ids.c_str(), guard_saved_scale ? " guard=lowered" : "");
-      reported_sum_ms = 0.0;
-      reported = 0;
+    if (budget.target_ns != target_ns) {
+      if (api.update_target(session, budget.target_ns) != 0) {
+        api.close_session(session);
+        session = nullptr;
+        continue;  // retry at the next rank interval
+      }
+      target_ns = budget.target_ns;
+    }
+    // The frame's critical path is the busiest of the session's threads.
+    int64_t work = 0;
+    for (size_t i = 0; i < threads.size(); ++i) {
+      const int64_t time = ThreadCpuNanoseconds(threads[i]);
+      if (time >= 0 && thread_times[i] >= 0) work = std::max(work, time - thread_times[i]);
+      thread_times[i] = time;
+    }
+    if (work > 0) {
+      api.report_actual(session, work);
     }
   }
 }

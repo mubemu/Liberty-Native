@@ -46,6 +46,7 @@ final class DriverBridge {
 
     static native long acceptedPairs();
     static native long originalFrames();
+    static native long shaderProgress();
     static native int frameStatus();
     static native int frameRepair(int on);
     static native boolean setFrames(int enabled,int fps,int pacing,int history,

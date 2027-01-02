@@ -27,6 +27,6 @@ set_target_properties(ln_translate PROPERTIES OUTPUT_NAME "libln_translate.so")
 add_subdirectory("${SDK}/gta4-recomp" bridge)
 # Android can start the translator without inheriting an LD_LIBRARY_PATH.
 file(WRITE "${CMAKE_BINARY_DIR}/origin.rsp" "-rpath $ORIGIN\n")
-foreach(t ln_translate SDL3-shared rexruntime rexgpu-xenos liberty_install)
+foreach(t ln_translate SDL3-shared rexruntime rexgpu-xenos rexgpu-gta4-native liberty_install)
     target_link_options(${t} PRIVATE "-Wl,@${CMAKE_BINARY_DIR}/origin.rsp")
 endforeach()

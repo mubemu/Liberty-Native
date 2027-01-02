@@ -443,9 +443,16 @@ bool TreeSize(rex::filesystem::Entry* root, uint64_t& total, std::string& error)
 }
 
 bool CopyFileEntry(rex::filesystem::Entry* entry, const std::filesystem::path& destination,
-                   Progress& progress, std::string& error) {
+                   Progress& progress, std::string& error, std::span<uint8_t> buffer = {}) {
+  // CopyTree has already created each parent. The single-file update path
+  // still needs its own directory and buffer.
+  std::vector<uint8_t> local;
   std::error_code fs_error;
-  std::filesystem::create_directories(destination.parent_path(), fs_error);
+  if (buffer.empty()) {
+    std::filesystem::create_directories(destination.parent_path(), fs_error);
+    local.resize(kCopyBufferSize);
+    buffer = local;
+  }
   if (fs_error) {
     error = "Could not create an installation directory: " + fs_error.message();
     return false;
@@ -466,7 +473,6 @@ bool CopyFileEntry(rex::filesystem::Entry* entry, const std::filesystem::path& d
     return false;
   }
 
-  std::vector<uint8_t> buffer(kCopyBufferSize);
   size_t offset = 0;
   while (offset < entry->size()) {
     if (progress.cancel_requested.load(std::memory_order_relaxed)) {
@@ -476,8 +482,7 @@ bool CopyFileEntry(rex::filesystem::Entry* entry, const std::filesystem::path& d
     const size_t remaining = entry->size() - offset;
     const size_t request = std::min(remaining, buffer.size());
     size_t bytes_read = 0;
-    const rex::X_STATUS read_status =
-        file->ReadSync(std::span<uint8_t>(buffer).first(request), offset, &bytes_read);
+    const rex::X_STATUS read_status = file->ReadSync(buffer.first(request), offset, &bytes_read);
     if (read_status != 0 || bytes_read == 0 || bytes_read > request) {
       error = "Failed while reading " + entry->path() + ".";
       return false;
@@ -500,6 +505,14 @@ bool CopyFileEntry(rex::filesystem::Entry* entry, const std::filesystem::path& d
 
 bool CopyTree(rex::filesystem::Entry* root, const std::filesystem::path& destination,
               Progress& progress, std::string& error) {
+  std::error_code root_error;
+  std::filesystem::create_directories(destination, root_error);
+  if (root_error) {
+    error = "Could not create the installation directory: " + root_error.message();
+    return false;
+  }
+  // Reuse one buffer even when the image contains thousands of small files.
+  std::vector<uint8_t> buffer(kCopyBufferSize);
   struct Pending {
     rex::filesystem::Entry* entry;
     std::filesystem::path relative_path;
@@ -517,6 +530,10 @@ bool CopyTree(rex::filesystem::Entry* root, const std::filesystem::path& destina
   std::unordered_set<std::string> destinations;
   size_t visited = 0;
   while (!pending.empty()) {
+    if (progress.cancel_requested.load(std::memory_order_relaxed)) {
+      error = "Installation was cancelled.";
+      return false;
+    }
     Pending current = std::move(pending.back());
     pending.pop_back();
     if (++visited > kMaximumTreeEntries) {
@@ -546,7 +563,7 @@ bool CopyTree(rex::filesystem::Entry* root, const std::filesystem::path& destina
         }
         pending.push_back({child.get(), current.relative_path / *component});
       }
-    } else if (!CopyFileEntry(current.entry, output_path, progress, error)) {
+    } else if (!CopyFileEntry(current.entry, output_path, progress, error, buffer)) {
       return false;
     }
   }
@@ -721,7 +738,7 @@ std::optional<PreparedDlc> PrepareDlcSource(const DlcSelection& selection, std::
 
 bool WriteManifest(const std::filesystem::path& game_root, const XexInfo& base,
                    std::span<const uint8_t> base_bytes, std::span<const uint8_t> patch_bytes,
-                   std::string& error) {
+                   std::string_view linked_id, std::string& error) {
   const auto temporary = game_root / ".install-manifest.tmp";
   const auto destination = game_root / ".install-manifest";
   std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
@@ -733,7 +750,8 @@ bool WriteManifest(const std::filesystem::path& game_root, const XexInfo& base,
   stream << "title_id=545407F2\n";
   stream << "base_version=" << base.version << "\n";
   stream << "target_version=" << kRequiredTargetVersion << "\n";
-  stream << "rpf_layout=original\n";
+  if (linked_id.empty()) stream << "rpf_layout=original\n";
+  else stream << "rpf_layout=iso\niso_id=" << linked_id << "\n";
   stream << "base_sha256=" << HashBytes(base_bytes) << "\n";
   if (!patch_bytes.empty()) {
     stream << "patch_sha256=" << HashBytes(patch_bytes) << "\n";
@@ -972,7 +990,16 @@ Result Install(const Selection& selection, const std::filesystem::path& install_
   }
 
   uint64_t total = 0;
-  if (game && !TreeSize(game->payload_root, total, result.error)) {
+  const bool linked = !selection.linked_iso_id.empty();
+  if (linked) {
+    if (!game || selection.selected_disc_fd < 0 || game->payload_root != game->mounted.root ||
+        selection.linked_iso_id.size() != 64 ||
+        selection.linked_iso_id.find_first_not_of("0123456789abcdef") != std::string::npos) {
+      result.error = "This source cannot be used in place. Choose Copy files.";
+      return result;
+    }
+    total = game->xex_bytes.size();
+  } else if (game && !TreeSize(game->payload_root, total, result.error)) {
     return result;
   }
   if (update) {
@@ -1019,8 +1046,17 @@ Result Install(const Selection& selection, const std::filesystem::path& install_
     return Result{false, std::move(error)};
   };
 
-  if (game && !CopyTree(game->payload_root, staged_game, progress, result.error)) {
-    return fail(std::move(result.error));
+  if (game && update && selection.on_pair &&
+      !selection.on_pair(game->xex_bytes, update->patch_bytes)) {
+    return fail("Could not start the on-device build.");
+  }
+  if (game) {
+    // Keep startup and update validation identical in both modes. The mapped
+    // disc replaces only the guest's read-only game data after XEX loading.
+    bool copied = linked ? CopyFileEntry(game->xex.entry, staged_game / "default.xex",
+                                         progress, result.error)
+                         : CopyTree(game->payload_root, staged_game, progress, result.error);
+    if (!copied) return fail(std::move(result.error));
   }
   if (game) {
     const GameSourceInspection staged_inspection = InspectGameSource(staged_game);
@@ -1079,9 +1115,12 @@ Result Install(const Selection& selection, const std::filesystem::path& install_
     if (!WriteManifest(
             staged_game, game->xex_info, game->xex_bytes,
             update ? std::span<const uint8_t>(update->patch_bytes) : std::span<const uint8_t>(),
-            result.error)) {
+            selection.linked_iso_id, result.error)) {
       return fail(std::move(result.error));
     }
+  }
+  if (progress.cancel_requested.load(std::memory_order_acquire)) {
+    return fail("Installation was cancelled.");
   }
   if (!PublishDirectories(publish, result.error)) {
     return fail(std::move(result.error));

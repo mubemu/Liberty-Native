@@ -16,7 +16,7 @@ final class GraphicsLaunchPolicy {
         BALANCED("Balanced", "0.90", "0.90",
                 "Keep 90% of the original viewing distance and traffic with lighter reflections."),
         PERFORMANCE("Performance", "0.75", "0.75",
-                "Reduce viewing distance and traffic to 75%. Use lighter texture filtering and reflections.");
+                "540p scene scaled to 720p. 75% distance and traffic, with lighter reflections.");
 
         final String label, distance, density, description;
         Preset(String label, String distance, String density, String description) {
@@ -92,20 +92,23 @@ final class GraphicsLaunchPolicy {
             args.add("--"+item.getKey()+"="+item.getValue());
         return flags;
     }
-    // The standard Xenos renderer has no title-specific pipeline overrides.
-    // Avoid passing obsolete switches inherited from a private 1.0 installation.
+    // Keep the native queue, batching, state-reuse and frame-pacing settings above.
+    // Imported argument files can contain an obsolete plugin or profiler request.
     static void forOnDevice(List<String> args) {
-        args.removeIf(arg->arg.startsWith("--gpu_plugin=") || arg.equals("--gpu_plugin")
-                || arg.startsWith("--gta4_profile_native_detailed_")
-                || arg.startsWith("--gta4_fps_guard=") || arg.startsWith("--gta4_native_batch_texture_uploads=")
-                || arg.startsWith("--gta4_native_environment_reflection_interval=")
-                || arg.startsWith("--gta4_native_keep_draw_state=")
-                || arg.startsWith("--gta4_native_keep_dynamic_viewport_scissor=")
-                || arg.startsWith("--gta4_native_max_queued_frames=")
-                || arg.startsWith("--gta4_native_shadow_interval=")
-                || arg.startsWith("--gta4_native_water_reflection_interval=")
-                || arg.startsWith("--gta4_native_water_reflection_on_demand="));
-        args.add("--gpu_plugin=xenos");
+        for (int i=args.size()-1;i>=0;i--) {
+            String arg=args.get(i);
+            if (arg.equals("--gpu_plugin") || arg.equals("--gta4_native_vector_fonts")) {
+                if (i+1<args.size() && !args.get(i+1).startsWith("--")) args.remove(i+1);
+                args.remove(i);
+            } else if (arg.startsWith("--gpu_plugin=") || arg.startsWith("--gta4_native_vector_fonts=")
+                    || arg.startsWith("--gta4_profile_native_detailed_")) {
+                args.remove(i);
+            }
+        }
+        // The on-device build uses the disc's font textures. Leave verified
+        // 1.0.0 installations free to use their own replacement atlases.
+        args.add("--gta4_native_vector_fonts=false");
+        args.add("--gpu_plugin=gta4-native");
     }
     private static boolean managed(String arg, Map<String,String> flags) {
         if (!arg.startsWith("--")) return false;

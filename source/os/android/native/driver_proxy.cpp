@@ -402,6 +402,16 @@ EXPORT void JNICALL Java_com_libertyrecomp_DriverBridge_setPoolBudget(JNIEnv*, j
   }
 }
 
+EXPORT jlong JNICALL Java_com_libertyrecomp_DriverBridge_shaderProgress(JNIEnv*, jclass) {
+  uint64_t state = 0;
+  if (auto* handle = dlopen("librexgpu-gta4-native.so", RTLD_NOW | RTLD_NOLOAD)) {
+    auto progress = reinterpret_cast<uint64_t(*)()>(dlsym(handle, "liberty_shader_progress_v1"));
+    if (progress) state = progress();
+    dlclose(handle);
+  }
+  return static_cast<jlong>(state);
+}
+
 // The runtime is loaded by SDL after driver selection. Resolve only already
 // loaded objects and keep that loader reference for the duration of each call.
 namespace {
